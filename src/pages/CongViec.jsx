@@ -6,6 +6,8 @@ import { useAuth } from '../context/AuthContext.jsx';
 // YÊU CẦU (KPI): sửa việc, lọc tuần, Realtime KPI-MARK:69
 import { listTasks, updateTask, softDeleteTask, restoreTask, subscribeTasks } from '../lib/data.js';
 import EditTask from '../components/EditTask.jsx';
+// YÊU CẦU (NC): hoàn thành ghi vào báo cáo tiến độ để số liệu thống nhất NC-MARK:54
+import { addProgress, removeProgress } from '../lib/ncdata.js';
 import { statusLabel, weekOfMonth, isLocked } from '../lib/taskView.js';
 import { localDate } from '../lib/taskActions.js';
 // YÊU CẦU (KPI): dùng chung cách tính tiến độ KPI-MARK:46
@@ -64,16 +66,16 @@ export default function CongViec() {
     return () => clearTimeout(timer);
   }, [undo]);
 
+  // YÊU CẦU (NC): hoàn thành = báo cáo phần còn lại, hoàn tác = bỏ báo cáo đó NC-MARK:54
   const markDone = async (t) => {
-    const patch = completePatch(t);
-    const before = Object.fromEntries(Object.keys(patch).map((k) => [k, t[k] ?? null]));
-    await updateTask(t.id, patch);
-    setTasks((prev) => prev.map((x) => (x.id === t.id ? { ...x, ...patch } : x)));
+    const rest = Math.max(0, (Number(t.planned_qty) || 0) - (Number(t.done_qty) || 0));
+    const log = rest > 0 ? await addProgress({ task: t, userId: profile.id, qty: rest, logDate: localDate() }) : null;
+    setTasks(await listTasks({ assigneeId: profile.id, periodMonth }));
     setUndo({
       label: 'Đã hoàn thành. Hoàn tác',
       run: async () => {
-        await updateTask(t.id, before);
-        setTasks((prev) => prev.map((x) => (x.id === t.id ? { ...x, ...before } : x)));
+        if (log) await removeProgress(log.id);
+        setTasks(await listTasks({ assigneeId: profile.id, periodMonth }));
       }
     });
   };

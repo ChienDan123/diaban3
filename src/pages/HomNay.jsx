@@ -4,7 +4,13 @@ import { AlertCircle, CheckCircle2, Clock, RefreshCcw, Bell, Plus } from 'lucide
 import { useAuth } from '../context/AuthContext.jsx';
 import { listTasks, updateTask, listCatalog, generateRecurring, subscribeTasks } from '../lib/data.js';
 import DailyBrief from '../components/DailyBrief.jsx';
+// YÊU CẦU (KPI2): lời chào theo giờ kèm số việc hôm nay KPI2-MARK:69
+import { getGreeting } from '../lib/greeting.js';
+// YÊU CẦU (NC): kế hoạch hôm nay và báo cáo qua progress_logs NC-MARK:53
+import TodayPlan from '../components/TodayPlan.jsx';
+import { addProgress, removeProgress } from '../lib/ncdata.js';
 import { needsAck } from '../lib/taskView.js';
+// YÊU CẦU (KPI2): lời chào theo giờ KPI2-MARK:64
 import { ensureRecurring } from '../lib/planning.js';
 // YÊU CẦU (KPI): dùng chung cách tính tiến độ KPI-MARK:45
 import { localDate, progressPatch, completePatch } from '../lib/taskActions.js';
@@ -71,16 +77,29 @@ export default function HomNay() {
     setTasks((list) => list.map((x) => (x.id === t.id ? { ...x, ...patch } : x)));
     setUndo({ id: t.id, prev, msg });
   };
+  // YÊU CẦU (NC): +1 và Hoàn thành ghi vào báo cáo tiến độ, hoàn tác bằng cách bỏ báo cáo NC-MARK:53
+  const reloadTasks = async () => setTasks(await listTasks({ assigneeId: profile.id }));
   const handleUndo = async () => {
     if (!undo) return;
-    const { id, prev } = undo;
+    const { id, prev, logId } = undo;
     setUndo(null);
+    if (logId) {
+      await removeProgress(logId);
+      await reloadTasks();
+      return;
+    }
     await updateTask(id, prev);
     setTasks((list) => list.map((x) => (x.id === id ? { ...x, ...prev } : x)));
   };
   const ack = (t) => act(t, { acknowledged_at: new Date().toISOString() }, 'Đã xác nhận nhận việc');
-  const inc = (t) => act(t, progressPatch(t, 1), 'Đã tăng số lượng');
-  const complete = (t) => act(t, completePatch(t), 'Đã hoàn thành');
+  const report = async (t, qty, msg) => {
+    if (qty < 1) return;
+    const log = await addProgress({ task: t, userId: profile.id, qty, logDate: localDate() });
+    await reloadTasks();
+    setUndo({ id: t.id, prev: null, logId: log.id, msg });
+  };
+  const inc = (t) => report(t, 1, 'Đã tăng số lượng');
+  const complete = (t) => report(t, Math.max(0, (Number(t.planned_qty) || 0) - (Number(t.done_qty) || 0)), 'Đã hoàn thành');
   const rework = (t) => act(t, { rework_count: (t.rework_count || 0) + 1, status: 'in_progress' }, 'Đã ghi nhận cần sửa');
   const remind = (t) => act(t, { reminder_count: (t.reminder_count || 0) + 1 }, 'Đã ghi nhận bị nhắc');
 
@@ -110,11 +129,15 @@ export default function HomNay() {
   return (
     <main className="mx-auto w-full max-w-3xl p-4">
       <h1 className="text-xl font-semibold">Hôm nay</h1>
-      <p className="text-sm text-slate-500 dark:text-slate-400">Xin chào, {profile?.full_name || 'bạn'}.</p>
+      {/* YÊU CẦU (KPI2): dải chào chuyển sắc KPI2-MARK:64 */}
+      <p className="kpi-header-gradient mt-2 rounded-2xl p-4 font-medium">
+        {loading ? 'Xin chào!' : getGreeting(new Date(), profile?.full_name, buckets.overdue.length + buckets.dueToday.length)}
+      </p>
 
       {!loading ? (
         <DailyBrief overdue={buckets.overdue.length} dueToday={buckets.dueToday.length} soon={buckets.soonList.length} newTasks={tasks.filter(needsAck)} onAck={ack} />
       ) : null}
+      {!loading ? <TodayPlan tasks={tasks} userId={profile.id} onChanged={reloadTasks} /> : null}
 
       {loading ? (
         <div className="mt-4 space-y-2" aria-busy="true">

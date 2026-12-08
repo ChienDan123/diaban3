@@ -1,0 +1,155 @@
+/* YÊU CẦU (KPI2): token màu, cỡ chữ, hiệu ứng giao diện xanh lá. KPI2-MARK:60 */
+:root {
+  --kpi-primary: #16A34A;
+  --kpi-primary-hover: #15803D;
+  --kpi-primary-text: #15803D;
+  --kpi-on-primary: #FFFFFF;
+  /* YÊU CẦU (KPI2): nền nút đủ tương phản với chữ trắng (#16A34A chỉ đạt 3,3:1). KPI2-MARK:69 */
+  --kpi-btn-bg: #15803D;
+  --kpi-btn-hover: #166534;
+  --kpi-bg: #F0FDF4;
+  --kpi-card: #FFFFFF;
+  --kpi-border: #BBF7D0;
+  --kpi-text: #14532D;
+  --kpi-text-muted: #166534;
+  --kpi-accent: #F59E0B;
+  /* YÊU CẦU (KPI2): chữ trên nền vàng và dải tiêu đề đạt 4,5:1. KPI2-MARK:69 */
+  --kpi-on-accent: #052E16;
+  --kpi-danger: #DC2626;
+  --kpi-warn: #EAB308;
+  --kpi-on-warn: #052E16;
+  --kpi-header-from: #15803D;
+  --kpi-header-to: #166534;
+  --kpi-radius: 0.75rem;
+}
+
+/* YÊU CẦU (KPI2): chế độ tối. KPI2-MARK:61 */
+:root.dark,
+:root[data-theme="dark"] {
+  --kpi-primary: #22C55E;
+  --kpi-primary-hover: #4ADE80;
+  --kpi-primary-text: #4ADE80;
+  --kpi-on-primary: #052E16;
+  /* YÊU CẦU (KPI2): nền nút chế độ tối. KPI2-MARK:69 */
+  --kpi-btn-bg: #22C55E;
+  --kpi-btn-hover: #4ADE80;
+  --kpi-bg: #052E16;
+  --kpi-card: #0A3D1F;
+  --kpi-border: #166534;
+  --kpi-text: #DCFCE7;
+  --kpi-text-muted: #BBF7D0;
+  --kpi-accent: #FBBF24;
+  --kpi-on-accent: #052E16;
+  /* YÊU CẦU (KPI2): đỏ chế độ tối đạt 4,5:1 trên thẻ (#F87171 chỉ 4,47). KPI2-MARK:69 */
+  --kpi-danger: #FCA5A5;
+  --kpi-warn: #FACC15;
+  --kpi-on-warn: #052E16;
+  --kpi-header-from: #166534;
+  --kpi-header-to: #052E16;
+}
+
+/* YÊU CẦU (KPI2): cỡ chữ gốc 16px (điện thoại), 17.5px từ 1024px. KPI2-MARK:62 */
+html {
+  font-size: 16px;
+}
+@media (min-width: 1024px) {
+  html {
+    font-size: 17.5px;
+  }
+}
+
+body {
+  background: var(--kpi-bg);
+  color: var(--kpi-text);
+}
+
+/* YÊU CẦU (KPI2): nút cao tối thiểu 44px trên máy tính. KPI2-MARK:63 */
+.kpi-btn {
+  /* YÊU CẦU (KPI2): nút dùng nền riêng đạt tương phản. KPI2-MARK:69 */
+  background: var(--kpi-btn-bg);
+  color: var(--kpi-on-primary);
+  font-weight: 700;
+  border-radius: var(--kpi-radius);
+  padding: 0 1.25rem;
+  min-height: 40px;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+.kpi-btn:hover {
+  /* YÊU CẦU (KPI2): hover của nút. KPI2-MARK:69 */
+  background: var(--kpi-btn-hover);
+}
+.kpi-btn:active {
+  transform: scale(0.98);
+}
+.kpi-btn:focus-visible {
+  outline: 3px solid var(--kpi-accent);
+  outline-offset: 2px;
+}
+@media (min-width: 1024px) {
+  .kpi-btn {
+    min-height: 44px;
+  }
+}
+
+.kpi-card {
+  background: var(--kpi-card);
+  border: 1px solid var(--kpi-border);
+  border-radius: var(--kpi-radius);
+  color: var(--kpi-text);
+}
+
+/* YÊU CẦU (KPI2): dải tiêu đề chuyển sắc xanh lá. KPI2-MARK:64 */
+.kpi-header-gradient {
+  background: linear-gradient(135deg, var(--kpi-header-from), var(--kpi-header-to));
+  color: #FFFFFF;
+}
+
+/* YÊU CẦU (KPI2): thanh tiến độ có hiệu ứng. KPI2-MARK:65 */
+.kpi-progress {
+  background: var(--kpi-border);
+  border-radius: 999px;
+  height: 0.75rem;
+  overflow: hidden;
+}
+.kpi-progress-fill {
+  height: 100%;
+  background: var(--kpi-primary);
+  border-radius: 999px;
+  transition: width 0.6s ease;
+}
+.kpi-progress-fill.is-done {
+  background: var(--kpi-accent);
+}
+
+/* YÊU CẦU (KPI2): huy hiệu khi hoàn thành chỉ tiêu. KPI2-MARK:66 */
+.kpi-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: var(--kpi-accent);
+  color: var(--kpi-on-accent);
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 0.2rem 0.75rem;
+  animation: kpi-pop 0.4s ease;
+}
+@keyframes kpi-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+.kpi-status-overdue { color: var(--kpi-danger); }
+.kpi-status-warn {
+  background: var(--kpi-warn);
+  color: var(--kpi-on-warn);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kpi-progress-fill,
+  .kpi-btn,
+  .kpi-badge {
+    transition: none;
+    animation: none;
+  }
+}

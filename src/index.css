@@ -14,7 +14,8 @@ html, body, #root { min-height: 100%; }
 @media print {
   @page { size: A4 landscape; margin: 10mm; }
   html, body { background: #fff !important; color: #000 !important; }
-  nav, a[aria-label="Thêm việc"], a[aria-label^="Cảnh báo"] { display: none !important; }
+  /* YÊU CẦU (KPI2): in A4 không in dải tiêu đề xanh lá KPI2-MARK:69 */
+  nav, a[aria-label="Thêm việc"], a[aria-label^="Cảnh báo"], .kpi-header-gradient { display: none !important; }
   main:has(> .print-only) { max-width: none; color: #000; }
   main:has(> .print-only) > :not(.print-only) { display: none !important; }
   .print-only { display: block; }

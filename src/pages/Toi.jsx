@@ -4,6 +4,8 @@ import { Download, LogOut, Moon, Sun, Trash2, RotateCcw } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useTheme } from '../hooks/useTheme.js';
 import { accountLabel } from '../lib/roles.js';
+// YÊU CẦU (KPI2): khối đổi tên và mật khẩu KPI2-MARK:32
+import AccountSettings from '../components/AccountSettings.jsx';
 import { listTasks, updateTask } from '../lib/data.js';
 
 export default function Toi() {
@@ -46,6 +48,8 @@ export default function Toi() {
         <p className="text-sm text-slate-500 dark:text-slate-400">{profile?.email}</p>
         <p className="text-xs text-slate-500 dark:text-slate-400">{`Vai trò: ${accountLabel(profile)}`}</p>
       </div>
+      {/* YÊU CẦU (KPI2): đổi tên và mật khẩu KPI2-MARK:32 */}
+      <AccountSettings />
 
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" onClick={toggle} className="min-h-touch flex items-center gap-2 rounded-xl border border-slate-300 px-3 text-sm dark:border-slate-600">

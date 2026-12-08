@@ -1,5 +1,7 @@
 // YÊU CẦU (KPI): Supabase client cho dữ liệu thật; trả null nếu thiếu khóa để data.js dùng chế độ mẫu KPI-MARK:20
 import { createClient } from '@supabase/supabase-js';
+// YÊU CẦU (KPI2): nơi lưu phiên theo lựa chọn ghi nhớ KPI2-MARK:36
+import { createAuthStorage } from './sessionStore.js';
 
 // YÊU CẦU (KPI): đọc khóa theo dạng Vite thay được KPI-MARK:20
 const env = import.meta.env || {};
@@ -17,7 +19,9 @@ export function getSupabase() {
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
-        flowType: 'pkce'
+        flowType: 'pkce',
+        // YÊU CẦU (KPI2): lưu phiên theo lựa chọn ghi nhớ KPI2-MARK:36
+        storage: createAuthStorage()
       }
     });
   }

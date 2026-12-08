@@ -1,5 +1,8 @@
 // YÊU CẦU (KPI): lõi chấm điểm hiệu quả, hàm thuần, không phụ thuộc React/Supabase KPI-MARK:10
 
+// YÊU CẦU (KPI2): quyền quản lý lấy từ roles.js, không so sánh vai trò rải rác KPI2-MARK:31
+import { isManagerRole } from './roles.js';
+
 export const RATING_EXCELLENT = 'Hoàn thành xuất sắc';
 export const RATING_GOOD = 'Hoàn thành tốt';
 export const RATING_DONE = 'Hoàn thành';
@@ -269,10 +272,12 @@ export function computeTeam(members, tasks, { periodMonth, scores = [], lateMode
       warning: ''
     };
   };
-  const staff = (members || []).filter((m) => m.role !== 'manager').map((m) => one(m, false, 0));
+  // YÊU CẦU (KPI2): Tổ trưởng, Tổ phó tính như người quản lý KPI2-MARK:32
+  const staff = (members || []).filter((m) => !isManagerRole(m)).map((m) => one(m, false, 0));
   const d = computeD(staff.map((r) => r.computed.total));
   const groupKpi = averageOf(staff.map((r) => r.computed.kpi));
-  const leaders = (members || []).filter((m) => m.role === 'manager').map((m) => {
+  // YÊU CẦU (KPI2): cùng danh sách vai trò quản lý với bước trên KPI2-MARK:33
+  const leaders = (members || []).filter((m) => isManagerRole(m)).map((m) => {
     const row = one(m, true, d);
     if (staff.length) row.warning = checkLeaderKpi(row.computed.kpi, groupKpi).message;
     return row;

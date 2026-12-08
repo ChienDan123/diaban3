@@ -2,7 +2,8 @@
 // Không đoán tên hàm của nhánh C/D: nếu src/lib/supabase.js tồn tại thì import động, ngược lại dùng mẫu.
 import { occurrencesBetween } from './recurrence.js';
 import { requestToTask } from './taskView.js';
-import { typeFields, assertKeepsAdmin } from './roles.js';
+// YÊU CẦU (KPI2): dùng isManagerRole thay cho so sánh vai trò trực tiếp KPI2-MARK:34
+import { typeFields, assertKeepsAdmin, isManagerRole } from './roles.js';
 
 export const SHARED = 'shared';
 export const PERSONAL = 'personal';
@@ -483,10 +484,11 @@ export async function setMemberRole(id, role) {
   if (!sb) {
     const d = db();
     // YÊU CẦU (KPI): giữ ít nhất một quản lý, đồng bộ lời mời KPI-MARK:62
+    // YÊU CẦU (KPI2): quản lý gồm Quản lý, Tổ trưởng, Tổ phó, cùng danh sách với roles.js KPI2-MARK:35
     const p = d.profiles.find((x) => x.id === id);
     if (!p) return;
-    const others = d.profiles.some((x) => x.id !== id && x.role === 'manager' && x.active !== false);
-    if (p.role === 'manager' && role !== 'manager' && !others) throw new Error('Nhóm phải còn ít nhất một người quản lý.');
+    const others = d.profiles.some((x) => x.id !== id && isManagerRole(x) && x.active !== false);
+    if (isManagerRole(p) && !isManagerRole({ role }) && !others) throw new Error('Nhóm phải còn ít nhất một người quản lý.');
     p.role = role;
     saveSample(d);
     return;

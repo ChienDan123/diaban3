@@ -3,12 +3,17 @@ export const ACCOUNT_TYPES = [
   { value: 'member', label: 'Thành viên', role: 'member', is_admin: false },
   { value: 'manager', label: 'Người quản lý', role: 'manager', is_admin: false },
   { value: 'admin', label: 'Quản trị viên', role: 'member', is_admin: true },
-  { value: 'admin_manager', label: 'Quản trị viên kiêm quản lý', role: 'manager', is_admin: true }
+  { value: 'admin_manager', label: 'Quản trị viên kiêm quản lý', role: 'manager', is_admin: true },
+  // YÊU CẦU (NC): tổ trưởng và tổ phó, quyền như quản lý trong tổ NC-MARK:11
+  { value: 'lead', label: 'Tổ trưởng', role: 'lead', is_admin: false },
+  { value: 'deputy', label: 'Tổ phó', role: 'deputy', is_admin: false }
 ];
 
 export function typeOf(person) {
   const isManagerRole = person?.role === 'manager';
   if (person?.is_admin) return isManagerRole ? 'admin_manager' : 'admin';
+  // YÊU CẦU (NC): giữ giá trị manager đang lưu, thêm lead và deputy NC-MARK:11
+  if (person?.role === 'lead' || person?.role === 'deputy') return person.role;
   return isManagerRole ? 'manager' : 'member';
 }
 
@@ -19,10 +24,15 @@ export function typeFields(value) {
 
 export const accountLabel = (person) => ACCOUNT_TYPES.find((t) => t.value === typeOf(person)).label;
 
+// YÊU CẦU (NC): MỘT hàm kiểm quyền quản lý dùng chung ở giao diện (khớp public.is_manager trong SQL) NC-MARK:11
+const MANAGER_ROLES = ['manager', 'lead', 'deputy'];
 export const canManage = (person) =>
-  Boolean(person && person.active !== false && (person.role === 'manager' || person.is_admin));
+  Boolean(person && person.active !== false && person.disabled !== true && (MANAGER_ROLES.includes(person.role) || person.is_admin));
 
-export const isTeamMember = (person) => !(person.is_admin && person.role !== 'manager');
+export const isTeamMember = (person) => !(person.is_admin && person.role === 'member'); // NC-MARK:11
+
+// YÊU CẦU (KPI2): một nơi duy nhất quyết định vai trò quản lý (Quản lý, Tổ trưởng, Tổ phó), khớp is_manager() trong SQL KPI2-MARK:30
+export const isManagerRole = (person) => MANAGER_ROLES.includes(person && person.role);
 
 export const canSee = (item, profile) =>
   (!item.managerOnly || canManage(profile)) && (!item.adminOnly || Boolean(profile?.is_admin));

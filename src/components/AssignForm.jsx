@@ -4,6 +4,8 @@ import ConfirmNotice, { noticeHiddenThisSession } from './ConfirmNotice.jsx';
 import { listCatalog, insertTasks } from '../lib/data.js';
 import { validateFields } from '../lib/sensitive.js';
 import { buildAssignRows } from '../lib/planning.js';
+// YÊU CẦU (NC): giao việc tự tạo kế hoạch chia ngày cho từng người NC-MARK:60
+import { attachTasksToPlans } from '../lib/ncdata.js';
 import { localDate } from '../lib/taskActions.js';
 
 const FIELD = 'mt-1 min-h-touch w-full rounded-xl border border-slate-300 px-3 dark:border-slate-600 dark:bg-slate-900';
@@ -25,7 +27,9 @@ export default function AssignForm({ members, managerId, onDone }) {
   const save = async (rows) => {
     setWaiting(null);
     try {
-      await insertTasks(rows);
+      const made = await insertTasks(rows);
+      // YÊU CẦU (NC): gắn từng việc vào kế hoạch tháng của người nhận, lỗi không chặn việc giao NC-MARK:60
+      await attachTasksToPlans(made, catalog).catch(() => {});
       setMemberIds([]);
       setNote('');
       await onDone('Đã giao việc.');

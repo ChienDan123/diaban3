@@ -15,7 +15,8 @@ test('Hôm nay và đăng nhập', () => {
 
 test('file cấu hình và phân quyền', async () => {
   const config = (await import('../tailwind.config.js')).default;
-  assert.equal(config.theme.extend.colors.brand[700], '#234280');
+  // YÊU CẦU (KPI2): màu chính xanh lá KPI2-MARK:69
+  assert.equal(config.theme.extend.colors.brand[500], '#16A34A');
   assert.match(read('.gitignore'), /\.env\.local/);
   assert.match(read('.env.example'), /VITE_SUPABASE_URL/);
   assert.match(read('supabase/security.sql'), /ít nhất một người quản lý/);

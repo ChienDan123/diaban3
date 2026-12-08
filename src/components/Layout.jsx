@@ -2,7 +2,7 @@
 // YÊU CẦU (KPI): chuông, phím tắt, nút thêm nổi KPI-MARK:47
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Home, ListChecks, FolderTree, BarChart3, Users, User, Bell, Plus, UserCog } from 'lucide-react';
+import { Home, ListChecks, FolderTree, BarChart3, Users, User, Bell, Plus, UserCog, CalendarDays, ClipboardList } from 'lucide-react';
 import { canSee } from '../lib/roles.js';
 import { getTaskAlerts } from '../lib/data.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -13,8 +13,11 @@ const items = [
   { to: '/danh-muc', label: 'Danh mục', icon: FolderTree },
   { to: '/diem', label: 'Điểm', icon: BarChart3 },
   { to: '/nhom', label: 'Nhóm', icon: Users, managerOnly: true },
+  // YÊU CẦU (NC): kế hoạch, thống kê, quản trị NC-MARK:27
+  { to: '/ke-hoach', label: 'Kế hoạch', icon: CalendarDays },
+  { to: '/thong-ke', label: 'Thống kê', icon: ClipboardList },
   { to: '/toi', label: 'Tôi', icon: User },
-  { to: '/tai-khoan', label: 'Tài khoản', icon: UserCog, adminOnly: true }
+  { to: '/quan-tri', label: 'Quản trị', icon: UserCog, adminOnly: true }
 ];
 
 export default function Layout() {
@@ -51,8 +54,9 @@ export default function Layout() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [nav]);
+  // YÊU CẦU (KPI2): nền và chữ theo bảng màu xanh lá, chế độ tối #052E16 KPI2-MARK:69
   return (
-    <div className="min-h-screen bg-ivory text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+    <div className="min-h-screen bg-ivory text-ink dark:bg-night dark:text-brand-100">
       <div className="mx-auto flex w-full max-w-6xl">
         <nav aria-label="Điều hướng chính" className="hidden w-56 flex-col gap-1 p-4 md:flex">
           <p className="mb-3 px-2 text-sm font-semibold text-brand-700 dark:text-brand-100">Quản lý đầu việc</p>
@@ -62,7 +66,7 @@ export default function Layout() {
               to={to}
               end={end}
               className={({ isActive }) =>
-                `flex min-h-touch items-center gap-2 rounded-xl px-3 text-sm ${isActive ? 'bg-brand-700 text-white' : 'hover:bg-brand-50 dark:hover:bg-slate-800'}`
+                `flex min-h-touch items-center gap-2 rounded-xl px-3 text-sm ${isActive ? 'bg-brand-700 text-white' : 'hover:bg-brand-50 dark:hover:bg-brand-900'}`
               }
             >
               <Icon size={18} aria-hidden="true" />
@@ -72,8 +76,10 @@ export default function Layout() {
         </nav>
         <div className="min-w-0 flex-1 pb-36 md:pb-20">
           {/* YÊU CẦU (KPI): chuông và nút thêm nổi KPI-MARK:47 */}
-          <div className="flex justify-end px-4 pt-2">
-            <Link to="/" aria-label={`Cảnh báo: ${alertCount} việc`} className="relative flex min-h-touch min-w-touch items-center justify-center">
+          {/* YÊU CẦU (KPI2): dải tiêu đề chuyển sắc xanh lá, chuông cảnh báo bên phải KPI2-MARK:69 */}
+          <div className="kpi-header-gradient flex items-center px-4">
+            <span className="text-sm font-semibold md:hidden">{'Quản lý đầu việc'}</span>
+            <Link to="/" aria-label={`Cảnh báo: ${alertCount} việc`} className="relative ml-auto flex min-h-touch min-w-touch items-center justify-center">
               <Bell size={20} aria-hidden="true" />
               {alertCount > 0 && (
                 <span className="absolute right-0 top-0 rounded-full bg-rose-600 px-1.5 text-xs text-white">{alertCount}</span>
@@ -89,7 +95,7 @@ export default function Layout() {
         </div>
       </div>
 
-      <nav aria-label="Điều hướng dưới" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white md:hidden dark:border-slate-700 dark:bg-slate-900">
+      <nav aria-label="Điều hướng dưới" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-white md:hidden dark:border-brand-900 dark:bg-night">
         {visible.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
