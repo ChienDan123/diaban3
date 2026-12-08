@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- YÊU CẦU (KPI): trang gốc, tiếng Việt, áp chế độ sáng/tối sớm KPI-MARK:4 -->
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#234280" />
+    <meta name="description" content="Quản lý đầu việc và chấm điểm hiệu quả công việc cho nhóm nhỏ" />
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%icon.svg" />
+    <link rel="apple-touch-icon" href="%BASE_URL%icon-192.png" />
+    <title>Quản lý đầu việc</title>
+    <script>
+      // Áp chế độ sáng/tối trước khi vẽ giao diện để không bị nháy màu.
+      try {
+        var t = localStorage.getItem('theme');
+        var dark = t === 'dark' || (t !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (dark) document.documentElement.classList.add('dark');
+      } catch (e) {}
+    </script>
+  </head>
+  <body class="bg-ivory text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+    <div id="root"></div>
+    <noscript>Ứng dụng cần bật JavaScript để hoạt động.</noscript>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

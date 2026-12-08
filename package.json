@@ -1,0 +1,31 @@
+{
+  "name": "quan-ly-dau-viec",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node tests/scoring.test.js && node tests/sensitive.test.js && node tests/recurrence.test.js && node tests/exporters.test.js && node tests/jsx-syntax.test.js && node tests/ui-classes.test.js && node tests/schema-sanity.test.js && node tests/data-alerts.test.js && node tests/ui-features.test.js && node tests/data-filter.test.js && node tests/task-actions.test.js && node tests/round2.test.js && node tests/round3.test.js && node tests/round4.test.js && node tests/admin.test.js",
+    "check:jsx": "node tests/jsx-syntax.test.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.4",
+    "date-fns": "^3.6.0",
+    "lucide-react": "^0.453.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.27.0",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.3",
+    "autoprefixer": "^10.4.20",
+    "esbuild": "^0.24.0",
+    "postcss": "^8.4.47",
+    "tailwindcss": "^3.4.14",
+    "vite": "^5.4.10",
+    "vite-plugin-pwa": "^0.20.5"
+  }
+}

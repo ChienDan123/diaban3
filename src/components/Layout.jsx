@@ -1,0 +1,109 @@
+// YÊU CẦU (KPI): khung ứng dụng, điều hướng dưới cho mobile và thanh bên cho máy tính KPI-MARK:32
+// YÊU CẦU (KPI): chuông, phím tắt, nút thêm nổi KPI-MARK:47
+import { useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Home, ListChecks, FolderTree, BarChart3, Users, User, Bell, Plus, UserCog } from 'lucide-react';
+import { canSee } from '../lib/roles.js';
+import { getTaskAlerts } from '../lib/data.js';
+import { useAuth } from '../context/AuthContext.jsx';
+
+const items = [
+  { to: '/', label: 'Hôm nay', icon: Home, end: true },
+  { to: '/cong-viec', label: 'Công việc', icon: ListChecks },
+  { to: '/danh-muc', label: 'Danh mục', icon: FolderTree },
+  { to: '/diem', label: 'Điểm', icon: BarChart3 },
+  { to: '/nhom', label: 'Nhóm', icon: Users, managerOnly: true },
+  { to: '/toi', label: 'Tôi', icon: User },
+  { to: '/tai-khoan', label: 'Tài khoản', icon: UserCog, adminOnly: true }
+];
+
+export default function Layout() {
+  const { profile } = useAuth();
+  // YÊU CẦU (KPI): hiện mục theo quyền KPI-MARK:85
+  const visible = items.filter((i) => canSee(i, profile));
+  // YÊU CẦU (KPI): đếm cảnh báo và phím tắt N, / KPI-MARK:47
+  const [alertCount, setAlertCount] = useState(0);
+  const nav = useNavigate();
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    let alive = true;
+    if (profile?.id) {
+      getTaskAlerts(profile.id).then((r) => { if (alive) setAlertCount(r.total); }).catch(() => {});
+    }
+    return () => { alive = false; };
+  }, [profile?.id, pathname]);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      if (e.key === 'n' || e.key === 'N') {
+        e.preventDefault();
+        nav('/them');
+      } else if (e.key === '/') {
+        e.preventDefault();
+        const box = document.querySelector('[data-search-input]');
+        if (box) box.focus();
+        else nav('/cong-viec');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [nav]);
+  return (
+    <div className="min-h-screen bg-ivory text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+      <div className="mx-auto flex w-full max-w-6xl">
+        <nav aria-label="Điều hướng chính" className="hidden w-56 flex-col gap-1 p-4 md:flex">
+          <p className="mb-3 px-2 text-sm font-semibold text-brand-700 dark:text-brand-100">Quản lý đầu việc</p>
+          {visible.map(({ to, label, icon: Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              className={({ isActive }) =>
+                `flex min-h-touch items-center gap-2 rounded-xl px-3 text-sm ${isActive ? 'bg-brand-700 text-white' : 'hover:bg-brand-50 dark:hover:bg-slate-800'}`
+              }
+            >
+              <Icon size={18} aria-hidden="true" />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="min-w-0 flex-1 pb-36 md:pb-20">
+          {/* YÊU CẦU (KPI): chuông và nút thêm nổi KPI-MARK:47 */}
+          <div className="flex justify-end px-4 pt-2">
+            <Link to="/" aria-label={`Cảnh báo: ${alertCount} việc`} className="relative flex min-h-touch min-w-touch items-center justify-center">
+              <Bell size={20} aria-hidden="true" />
+              {alertCount > 0 && (
+                <span className="absolute right-0 top-0 rounded-full bg-rose-600 px-1.5 text-xs text-white">{alertCount}</span>
+              )}
+            </Link>
+          </div>
+          <Outlet />
+          {pathname !== '/them' && (
+            <Link to="/them" aria-label="Thêm việc" className="fixed bottom-20 right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-brand-700 text-white shadow-lg md:bottom-6">
+              <Plus size={24} aria-hidden="true" />
+            </Link>
+          )}
+        </div>
+      </div>
+
+      <nav aria-label="Điều hướng dưới" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white md:hidden dark:border-slate-700 dark:bg-slate-900">
+        {visible.map(({ to, label, icon: Icon, end }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            className={({ isActive }) =>
+              `flex min-h-touch flex-1 flex-col items-center justify-center gap-1 px-1 text-xs ${isActive ? 'text-brand-700 dark:text-brand-100' : 'text-slate-600 dark:text-slate-300'}`
+            }
+          >
+            <Icon size={20} aria-hidden="true" />
+            <span className="truncate">{label}</span>
+          </NavLink>
+        ))}
+      </nav>
+    </div>
+  );
+}
