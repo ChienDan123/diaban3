@@ -1,0 +1,119 @@
+############ QUY TẮC CỐ ĐỊNH (không đổi giữa các chat) ############
+
+0) NGUYÊN TẮC GỐC: CHỈ làm trên code THẬT đã được gửi trong chat này. TUYỆT ĐỐI không đoán tên file/hàm/biến/cấu trúc, không "chắc là có". Chưa thấy code của một hàm thì KHÔNG vá hàm đó; đưa vào mục "Danh sách hàm cần có".
+   Không viết được đoạn TÌM khớp NGUYÊN VĂN từ code đã thấy thì KHÔNG in khối vá đó.
+   Không nói "đã sửa" khi chưa chỉ ra được điểm lỗi trong code thật. Tìm NGUYÊN NHÂN GỐC rồi vá dứt điểm, không vá triệu chứng.
+
+1) CÁCH LÀM: không bắt buộc xong hết trong 1 lượt, nhưng LÀM NHIỀU NHẤT CÓ THỂ.
+   - Mở đầu "KẾ HOẠCH:" (≤10 mục): ✓ đủ code, làm ngay | ✗ thiếu hàm, chưa làm | · chưa rõ.
+   - Làm NGAY mọi mục ✓, theo thứ tự phụ thuộc. Không hỏi xác nhận, không dừng sớm.
+   - Nếu quá dài: hoàn thành trọn từng khối (không cắt giữa khối), dừng ở ranh giới khối, rồi ghi rõ mục nào còn lại ở dòng "TIẾP THEO".
+   - Mục ✗: xin MỘT LẦN tất cả hàm cần cho CẢ kế hoạch, không xin lẻ từng đợt.
+
+2) ĐỊNH DẠNG SỬA CODE (tool tự đọc, sai cú pháp là tool bỏ qua). Mỗi chỗ sửa 1 khối riêng:
+=== File: đường/dẫn/file.js | Hàm: tênHàm | Hành động: THAY THẾ ===
+TÌM:
+
+(NGUYÊN VĂN đoạn cũ, đủ dài để khớp duy nhất)
+
+THAY BẰNG:
+
+(đoạn mới, code đầy đủ, KHÔNG "…giữ nguyên…" trong một hàm)
+
+HOÀN TÁC: (1 dòng)
+   - Hành động chỉ là THAY THẾ | THÊM | XOÁ.
+   - THÊM dưới hàm: TÌM = đoạn khớp duy nhất, THAY BẰNG = đoạn đó + code mới (thêm trên hàm thì ngược lại).
+   - Hàm mới: ghi "HÀM MỚI" + vị trí dán. File mới: "=== File: đường/dẫn | Hàm: FILE MỚI | Hành động: THÊM ===", 1 khối code, kèm dòng <script>/importScripts và thêm sau file nào.
+   - Thay cả file: "Hàm: TOÀN BỘ FILE", vẫn có TÌM.
+   - Trong khối ``` chỉ có code; giải thích để NGOÀI khối. Mỗi file/hàm 1 khối.
+   - Khi in code KHÔNG làm mất "$", "\", "*", dấu nháy, thụt lề.
+
+3) XOÁ HÀM/FILE THỪA (làm luôn, không chỉ báo):
+   Một hàm/file được coi là THỪA khi có BẰNG CHỨNG trong dữ liệu đã gửi: không còn nơi gọi/tham chiếu nào (kết quả findstr/grep, hoặc đã thấy hết code có thể gọi nó, gồm manifest, html, importScripts, message handler), và nó không phải API xuất ra ngoài, message type, khoá storage, ID/class.
+   - Có kết quả test PASS do tôi dán, hoặc việc xoá không đổi hành vi theo đúng bằng chứng: in luôn khối "Hành động: XOÁ" (TÌM = nguyên văn hàm/file, THAY BẰNG để trống), mỗi hàm/file 1 khối, ghi dòng "Bằng chứng thừa:" nêu cụ thể.
+   - Test chưa chạy: vẫn in các khối XOÁ nhưng đặt dưới tiêu đề "ĐỢT XOÁ — chỉ áp dụng sau khi các bước kiểm tra ở mục 5 PASS", kèm bước findstr chứng minh không còn tham chiếu.
+   - KHÔNG xoá khi chưa có bằng chứng. Đưa vào "Danh sách hàm cần có" kèm findstr cần chạy.
+   - Cấm xoá: file/hàm có trong danh sách "cảnh báo sửa nhiều lần", dữ liệu người dùng, bất kỳ thứ gì tôi ghi là "GIỮ".
+
+4) RÀNG BUỘC KHI SỬA:
+   - Không đổi chữ ký/giá trị trả về của hàm đang được nơi khác gọi. Bắt buộc đổi thì sửa luôn nơi gọi và liệt kê; chỉ được THÊM tham số/trường tuỳ chọn.
+   - Không đổi ID/class/message type/khoá storage.
+   - GIỮ NGUYÊN mọi chức năng đang chạy không nằm trong yêu cầu.
+   - File bị cảnh báo "sửa nhiều lần": viết test khẳng định ĐÚNG trước rồi vá cả hàm. File tài liệu và file đăng ký test CHỈ THÊM ở cuối.
+   - Mỗi chỗ vá có 1 dòng: "// YÊU CẦU (<MÃ>): ... <MÃ>-MARK:<n>". <MÃ> lấy từ phần YÊU CẦU.
+   - Chỉ ĐỌC dữ liệu theo yêu cầu. Không đưa dữ liệu cá nhân/token/email vào log hay test; test dùng dữ liệu GIẢ.
+
+5) KIỂM TRA: cuối mục "(n) N bước tự kiểm tra" đánh số 1. 2. 3.
+   Ưu tiên node tests/x.test.js kèm "Kỳ vọng: PASS", hoặc findstr /s /n /c:"..." *.js. Chỉ thêm bước giao diện khi KHÔNG thể kiểm bằng test. Test phải kiểm hành vi đúng của yêu cầu (không chỉ kiểm hàm tồn tại).
+
+6) NHÁNH/TIẾN ĐỘ: nói rõ nhánh nào độc lập, làm được ở chat riêng.
+   Nếu tôi không báo đã làm đến đâu thì TỰ kiểm marker "<MÃ>-MARK:" trong code đã gửi. Mục nào đã có marker đúng thì BỎ QUA, không bắt gửi lại, và nói rõ cách suy ra.
+   Không chọn nhánh thì làm lần lượt theo thứ tự trong YÊU CẦU, không hỏi lại.
+
+7) CUỐI CÂU TRẢ LỜI, đúng thứ tự, không bảng, không in đậm/gạch đầu dòng trong các mục dạng danh sách tool đọc:
+   (a) "Hàm đã sửa/thêm theo file:" mỗi dòng file : hàm1, hàm2
+   (b) "Đã xoá (có bằng chứng thừa):" mỗi dòng file : hàm hoặc file : TOÀN BỘ FILE
+   (c) "Danh sách hàm cần có:" mỗi dòng đúng 1 dạng: file : TOÀN BỘ FILE | file : hàm1, hàm2 | file.html : id1, các thẻ <script> | file : tênHàm quanh dòng N. Chưa biết đường dẫn thì mô tả bằng TÊN RIÊNG. Không có thì ghi "Không cần".
+   (d) "(n) N bước tự kiểm tra"
+   (e) 1 dòng "TIẾP THEO: ..."
+
+############ YÊU CẦU (MÃ: KPI2) — NÂNG CẤP WEB ĐÃ CÓ ############
+
+BỐI CẢNH: Web quản lý đầu việc và chấm điểm (React 18 + Vite, JavaScript/JSX, Tailwind, HashRouter, Supabase, đã có src/lib/scoring.js, sensitive.js và các marker KPI-MARK:n từ yêu cầu KPI trước). Tôi ĐÃ liên kết Supabase nhưng chưa biết đúng chưa. CHƯA dán code hiện tại trong lượt này. Theo mục 0 và 1: các mục cần sửa file có sẵn đánh ✗ và xin MỘT LẦN toàn bộ file cần có; các mục chỉ tạo FILE MỚI (không phụ thuộc code cũ) đánh ✓ và làm ngay.
+
+NGUYÊN TẮC NỘI DUNG (giữ từ KPI): giao diện hoàn toàn tiếng Việt, chỉ dùng từ hành chính văn phòng trung tính, không dùng thuật ngữ nghiệp vụ ngành an ninh/công an trong giao diện, dữ liệu mẫu, tên bảng, tên biến, comment. Giữ nguyên cảnh báo "Chỉ nhập nội dung không mật" và bộ chặn nội dung nhạy cảm khi thêm/sửa đầu việc.
+
+1. CỔNG ĐĂNG NHẬP (chặn toàn bộ nội dung khi chưa đăng nhập)
+- Mở web là màn hình đăng nhập: tên đăng nhập + mật khẩu (có nút hiện/ẩn mật khẩu, ghi nhớ trên máy này). Chưa đăng nhập thì mọi route khác đều chuyển về đăng nhập; KHÔNG render bất kỳ dữ liệu, menu hay số liệu nào. Đăng nhập Google chỉ là tùy chọn, mặc định ẩn, bật bằng một cờ cấu hình.
+- Bảo vệ thật nằm ở RLS của Supabase (khóa anon công khai nên giao diện không đủ): nếu chưa đăng nhập thì mọi bảng trả về rỗng/từ chối. Viết policy rõ và test bằng truy vấn ẩn danh trong file kiểm tra.
+- Tên đăng nhập ánh xạ sang email giả cố định dạng `<tên>@kpi.local` (chuẩn hóa chữ thường, không dấu, 3–30 ký tự). Bảng profiles có cột username unique. Khi đăng nhập sai chỉ báo chung "Tên đăng nhập hoặc mật khẩu không đúng"; khóa tạm 5 phút sau 5 lần sai liên tiếp.
+- Tắt xác nhận email trong Supabase (hướng dẫn trong README) vì email là email giả.
+
+2. TÀI KHOẢN ADMIN VÀ ĐỔI TÊN/MẬT KHẨU
+- Tài khoản mặc định: tên đăng nhập "admin", mật khẩu khởi tạo Admin123@. KHÔNG ghi mật khẩu này vào mã nguồn, schema.sql, README hay bất kỳ file nào đẩy lên GitHub. Tạo admin bằng Supabase Edge Function `bootstrap-admin`: chạy được đúng một lần (từ chối nếu đã có admin), đọc mật khẩu khởi tạo từ Secret `ADMIN_BOOTSTRAP_PASSWORD` do tôi tự đặt trong Supabase, đặt cờ must_change_password = true. README hướng dẫn tôi tự đặt Secret bằng Admin123@ rồi gọi hàm.
+- Lần đầu đăng nhập admin bắt buộc đổi mật khẩu (tối thiểu 8 ký tự, có chữ hoa, chữ thường, số, ký tự đặc biệt; không trùng tên đăng nhập).
+- Mọi tài khoản tự đổi được tên đăng nhập và mật khẩu ở trang "Tôi". Đổi mật khẩu dùng supabase.auth.updateUser; đổi tên đăng nhập qua Edge Function `change-username` (cập nhật cả email giả của auth và profiles.username, kiểm tra trùng).
+- Admin quản lý toàn bộ: tạo/khóa/xóa tài khoản, đặt lại mật khẩu cho người khác (Edge Function `admin-manage-user`), đổi vai trò, cấu hình ngày làm việc và ngày nghỉ, xem toàn bộ dữ liệu. Khóa service_role CHỈ nằm trong Edge Function, tuyệt đối không có trong mã giao diện.
+
+3. NÚT "KIỂM TRA HỆ THỐNG" (chỉ admin)
+- Trang Quản trị có nút "Kiểm tra hệ thống". Chạy lần lượt và hiện ✓/✗ cùng gợi ý khắc phục từng mục: có đủ VITE_SUPABASE_URL và VITE_SUPABASE_ANON_KEY; kết nối tới Supabase được; hàm SQL `kpi_health_check()` (security definer, chỉ admin gọi được) trả về jsonb danh sách {name, ok, hint} gồm: các bảng bắt buộc đã tồn tại, RLS đã bật trên từng bảng, truy vấn ẩn danh bị chặn, đã có tài khoản admin, trigger tạo profile, hàm sinh việc lặp, Realtime đã bật cho tasks và progress_logs; kiểm tra Edge Function `bootstrap-admin`, `change-username`, `admin-manage-user` có phản hồi (gọi chế độ ping); cảnh báo nếu admin chưa đổi mật khẩu khởi tạo; cảnh báo nếu Site URL/Redirect URL chưa khớp địa chỉ trang đang chạy.
+- Mỗi mục ✗ có nút "Sao chép lệnh sửa" (SQL hoặc lệnh) và liên kết tới đúng bước trong README. Có tổng kết "Còn N mục cần làm". Có nút xuất kết quả ra văn bản để tôi gửi cho bạn khi cần hỗ trợ (KHÔNG chứa khóa, mật khẩu hay email).
+
+4. VAI TRÒ
+- admin (Quản trị), leader (Tổ trưởng), deputy (Tổ phó), member (Thành viên).
+- Giao việc: chỉ leader, deputy, admin. Tổ trưởng/Tổ phó giao việc cho một hoặc nhiều người trong tổ, theo dõi hoàn thành của người được giao.
+- Tất cả tài khoản đều: nhận và báo cáo việc được giao (xác nhận đã nhận, báo kết quả, đánh dấu hoàn thành), báo cáo tiến độ hằng ngày, xây dựng kế hoạch công tác tuần/tháng của mình.
+- Giữ nguyên quyền danh mục chung/riêng, đưa danh mục riêng vào danh mục chung (leader, deputy, admin), điểm và xuất file như yêu cầu KPI. Cập nhật RLS tương ứng.
+
+5. KẾ HOẠCH TUẦN/THÁNG VÀ TỰ ĐỘNG CHIA CHỈ TIÊU
+- Kế hoạch: bảng plans (owner_id, loại 'week'|'month', period_start, period_end, tiêu đề). Mỗi dòng kế hoạch là một đầu việc có: chỉ tiêu (target_qty), đơn vị, ngày bắt đầu, hạn cuối, ghi chú. Tạo nhanh từ danh mục; sao chép kế hoạch tuần/tháng trước.
+- Bảng progress_logs (id, task_id, user_id, log_date, qty, note, tags text[], created_at): mỗi lần báo cáo tiến độ ghi số lượng làm được trong ngày và ghi chú (ví dụ "hôm nay được 1" kèm ghi chú), có thể sửa số của hôm nay.
+- Ngày làm việc: mặc định thứ Hai–thứ Sáu, admin cấu hình thêm thứ Bảy, bảng holidays cho ngày nghỉ; mỗi đầu việc có thể ghi đè.
+- Hàm thuần `distributeQuota` trong src/lib/planner.js (không phụ thuộc React/Supabase, node chạy test được):
+  Vào: target, danh sách ngày làm việc từ hôm nay (hoặc ngày xét) đến hạn cuối, tổng đã làm tới hết ngày hôm trước, đã làm hôm nay.
+  Ra: remaining, workDaysLeft, hôm nay cần bao nhiêu, bảng chia từng ngày và từng tuần, trạng thái 'on_track' | 'ahead' | 'behind' | 'overdue' | 'done'.
+  Thuật toán: còn lại = target − tổng đã làm; chia đều cho số ngày làm việc còn lại (tính cả hôm nay); base = floor(còn lại / số ngày), phần dư = còn lại mod số ngày được cộng 1 cho các ngày ĐẦU; nếu còn lại ≤ 0 thì "hoàn thành/vượt"; nếu hết ngày mà còn lại > 0 thì 'overdue' và ghi số còn thiếu. Mỗi ngày sau khi có báo cáo, kế hoạch các ngày còn lại được chia lại tự động từ phần còn lại.
+  Kế hoạch tuần: tuần này làm với N đối tượng thì chỉ tiêu tuần = N, chia theo cùng thuật toán trên các ngày làm việc còn lại trong tuần.
+- Hiển thị trên Hôm nay: thẻ "Hôm nay cần X · Đã làm Y · Còn lại Z", vòng/thanh tiến độ, nút "+1", ô nhập số, ô ghi chú, các nhãn nhanh để thống kê (có thể tự thêm); thông báo thân thiện khi vượt chỉ tiêu ("Vượt X, ngày mai nhẹ hơn") hoặc hụt ("Ngày mai cần Y để bù").
+- Thống kê: theo người, tuần, tháng, nhãn; tìm kiếm trong ghi chú; xuất Excel.
+
+6. GIAO DIỆN (nâng cấp)
+- Chủ đề xanh lá: màu chính #16A34A (hover #15803D), nền #F0FDF4, thẻ trắng, viền #BBF7D0, chữ chính #14532D, màu nhấn vàng ấm #F59E0B cho thành tích, đỏ #DC2626 cho quá hạn, vàng #EAB308 cho sắp hạn. Chế độ tối dùng nền #052E16 và cùng tông xanh. Đặt toàn bộ màu thành biến CSS/Tailwind token để đổi một chỗ.
+- Máy tính (từ 1024px): cỡ chữ gốc 17–18px (lớn hơn trước 1–2px), tiêu đề lớn hơn tương ứng, nút cao tối thiểu 44px, bảng thoáng; điện thoại giữ 16px.
+- Cảm giác tích cực, khí thế: dải tiêu đề chuyển sắc xanh lá, lời chào theo giờ kèm số việc hôm nay, thanh/vòng tiến độ có hiệu ứng, huy hiệu nhỏ khi hoàn thành chỉ tiêu ngày/tuần, câu động viên ngắn thay đổi theo kết quả. Giữ chuyên nghiệp, không rối.
+- Đảm bảo tương phản chữ/nền đạt chuẩn truy cập.
+
+############ CÁCH CHIA NHÁNH (theo mục 6) ############
+Không chọn nhánh thì làm lần lượt A → H. Nhánh độc lập làm được ở chat riêng: A, B, C, G.
+- A (dữ liệu, FILE MỚI): supabase/migrations/002_auth_plans.sql: cột username, role mới, must_change_password, bảng plans, progress_logs, holidays, các cột mới cho tasks nếu cần, RLS cho vai trò mới, hàm kpi_health_check(). Chỉ dùng ALTER/CREATE IF NOT EXISTS, không phá dữ liệu đang có. Làm được ngay nếu không phụ thuộc code cũ; nếu cần biết tên cột hiện có thì đánh ✗ và xin schema.sql.
+- B (lõi chia chỉ tiêu, FILE MỚI): src/lib/planner.js và tests/planner.test.js (node). Bắt buộc có test với dữ liệu GIẢ: tháng 22 ngày làm việc, chỉ tiêu 100 → 12 ngày đầu 5, 10 ngày sau 4; hôm nay làm 1 (kế hoạch 5) → còn 99 chia 21 ngày: 15 ngày đầu 5, 6 ngày sau 4; hôm nay làm 10 → còn 90 chia 21 ngày: 6 ngày đầu 5, 15 ngày sau 4; tuần 5 đối tượng, 5 ngày, ngày 1 làm 0 → còn 5 chia 4 ngày: ngày đầu 2, còn lại 1; qua hạn còn thiếu → 'overdue'; ngày nghỉ và thứ Bảy/Chủ nhật được bỏ qua; vượt chỉ tiêu → 'done'/'ahead'; chia cho 0 ngày không lỗi.
+- C (Edge Function, FILE MỚI): supabase/functions/bootstrap-admin, change-username, admin-manage-user (Deno/TypeScript, có chế độ ping, kiểm tra quyền người gọi bằng JWT, không ghi log mật khẩu/email), kèm hướng dẫn đặt Secret ADMIN_BOOTSTRAP_PASSWORD.
+- D (cổng đăng nhập): sửa AuthContext, routes, màn hình đăng nhập, bắt đổi mật khẩu lần đầu, đổi tên/mật khẩu ở trang Tôi. ✗ cần code thật: file AuthContext, App/routes, trang Tôi, src/lib/supabase.js.
+- E (Quản trị + Kiểm tra hệ thống): trang Quản trị, nút kiểm tra, quản lý tài khoản. Trang mới là FILE MỚI; đăng ký route và menu ✗ cần file routes/layout.
+- F (Kế hoạch và báo cáo tiến độ): trang Kế hoạch tuần/tháng, cập nhật trang Hôm nay, ô ghi chú và nhãn, thống kê. Trang mới là FILE MỚI; sửa Hôm nay/Công việc ✗ cần code thật. Phụ thuộc B, A.
+- G (giao diện): token màu, cỡ chữ, hiệu ứng, lời chào. ✗ cần tailwind.config, CSS gốc, layout, các thẻ dùng chung.
+- H (README/hướng dẫn): thêm các bước: chạy migration, đặt Secret, deploy Edge Function, gọi bootstrap-admin, tắt xác nhận email, kiểm tra bằng nút Kiểm tra hệ thống.
+
+Marker: mỗi chỗ vá/file mới có dòng "// YÊU CẦU (KPI2): ... KPI2-MARK:<n>" với n theo nhánh (A: 1–9, B: 10–19, C: 20–29, D: 30–39, E: 40–49, F: 50–59, G: 60–69, H: 70–79).
+
+Cuối mỗi lượt tuân thủ đúng mục 7 (a)–(e). Mục (n) ghi các lệnh kiểm tra thật: node tests/planner.test.js, node tests/scoring.test.js, node tests/sensitive.test.js kèm "Kỳ vọng: PASS", và findstr /s /n /c:"KPI2-MARK:" *.js để xác nhận marker. Với danh sách file cần tôi dán ở mục (c), ghi theo đúng dạng quy định, gộp đầy đủ trong MỘT lần.

@@ -1,48 +1,54 @@
-(trống, file mới)
+// YÊU CẦU (KPI2): đổi tên đăng nhập (email giả của auth + profiles.username), kiểm tra trùng. KPI2-MARK:22
+import {
+  getCaller, json, normalizeUsername, preflight, readBody, serviceClient, usernameToEmail
+} from '../_shared/common.ts';
 
-THAY BẰNG:
-
-```ts
-// YÊU CẦU (KPI2): đổi tên đăng nhập, cập nhật cả email giả của auth và profiles.username. KPI2-MARK:22
-import { adminClient, getCaller, json, normalizeUsername, preflight, readBody, usernameToEmail } from "../_shared/common.ts";
-
-Deno.serve(async (req) => {
+Deno.serve(async (req: Request) => {
   const pre = preflight(req);
   if (pre) return pre;
-  const body = await readBody(req);
-  if (body.ping === true) return json({ ok: true, fn: "change-username" });
-  if (req.method !== "POST") return json({ ok: false, code: "method_not_allowed" }, 405);
+  if (req.method !== 'POST') return json({ error: 'Phương thức không hợp lệ' }, 405);
 
   try {
-    const admin = adminClient();
-    const caller = await getCaller(req, admin);
-    if (!caller) return json({ ok: false, code: "unauthorized" }, 401);
+    const body = await readBody(req);
+    if (body.ping === true) return json({ ok: true, name: 'change-username' });
 
-    const next = normalizeUsername(body.username);
-    if (!next) {
-      return json({ ok: false, code: "invalid_username", message: "Tên đăng nhập gồm 3–30 ký tự: chữ không dấu, số, dấu chấm, gạch dưới, gạch ngang" }, 400);
+    const service = serviceClient();
+    const caller = await getCaller(req, service);
+    if (!caller) return json({ error: 'Chưa đăng nhập hoặc tài khoản bị khóa' }, 401);
+
+    const username = normalizeUsername(body.username);
+    const email = usernameToEmail(body.username);
+    if (!username || !email) {
+      return json({ error: 'Tên đăng nhập 3–30 ký tự, chỉ gồm chữ thường không dấu, số, dấu chấm, gạch dưới, gạch ngang' }, 400);
     }
 
-    const { data: me } = await admin.from("profiles").select("username").eq("id", caller.id).maybeSingle();
-    const old = me?.username ? String(me.username) : null;
-    if (old === next) return json({ ok: true, username: next });
+    const { data: cur } = await service.from('profiles').select('username').eq('id', caller.id).maybeSingle();
+    const oldUsername = cur?.username ? String(cur.username) : null;
+    if (oldUsername === username) return json({ ok: true, username });
 
-    const { data: taken } = await admin.from("profiles").select("id").eq("username", next).neq("id", caller.id).maybeSingle();
-    if (taken) return json({ ok: false, code: "taken", message: "Tên đăng nhập đã có người dùng" }, 409);
+    const { data: taken } = await service
+      .from('profiles').select('id').eq('username', username).neq('id', caller.id).maybeSingle();
+    if (taken) return json({ error: 'Tên đăng nhập đã có người dùng' }, 409);
 
-    const { error: eErr } = await admin.auth.admin.updateUserById(caller.id, {
-      email: usernameToEmail(next),
+    const upd = await service.auth.admin.updateUserById(caller.id, {
+      email,
       email_confirm: true,
+      user_metadata: { username }
     });
-    if (eErr) return json({ ok: false, code: "update_failed" }, 500);
+    if (upd.error) return json({ error: 'Không đổi được tên đăng nhập (có thể đã trùng)' }, 409);
 
-    const { error: pErr } = await admin.from("profiles").update({ username: next }).eq("id", caller.id);
+    const { error: pErr } = await service.from('profiles').update({ username }).eq('id', caller.id);
     if (pErr) {
-      if (old) await admin.auth.admin.updateUserById(caller.id, { email: usernameToEmail(old), email_confirm: true });
-      return json({ ok: false, code: "profile_failed" }, 500);
+      if (oldUsername) {
+        await service.auth.admin.updateUserById(caller.id, {
+          email: usernameToEmail(oldUsername) as string,
+          user_metadata: { username: oldUsername }
+        });
+      }
+      return json({ error: 'Không lưu được tên đăng nhập' }, 500);
     }
-    return json({ ok: true, username: next });
+    return json({ ok: true, username });
   } catch {
-    return json({ ok: false, code: "server_error" }, 500);
+    return json({ error: 'Có lỗi xử lý' }, 500);
   }
 });

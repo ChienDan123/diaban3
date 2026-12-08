@@ -1,51 +1,52 @@
-(file mới, không có đoạn cũ)
+// YÊU CẦU (KPI2): test phần thuần của Kiểm tra hệ thống (che dữ liệu, đếm mục, xuất văn bản). KPI2-MARK:41
+// Chạy: node tests/healthcheck.test.js
+(async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const assertMod = await import('node:assert/strict');
+  const assert = assertMod.default;
+  const root = path.resolve(path.dirname(process.argv[1]), '..');
+  const src = fs.readFileSync(path.join(root, 'src', 'lib', 'healthCheck.js'), 'utf8');
+  const body = src.replace(/^export\s+/gm, '') + '\nreturn { scrub, summarize, toPlainText, runHealthCheck };';
+  const H = new Function(body)();
 
-THAY BẰNG:
+  let failed = 0;
+  function t(name, fn) {
+    try { fn(); console.log('ok - ' + name); } catch (e) { failed++; console.log('FAIL - ' + name + ': ' + e.message); }
+  }
+  const sample = [
+    { name: 'Mục A', ok: true, hint: 'Tốt', fix: 'select 1;' },
+    { name: 'Mục B', ok: false, hint: 'Lỗi với tai.khoan@kpi.local', fix: 'alter table public.x enable row level security;' },
+    { name: 'Mục C', ok: false, hint: 'Khóa eyJhbGciOi.abc123.def456 lộ', fix: null }
+  ];
 
-```js
-// YÊU CẦU (KPI2): kiểm tra logic kiểm tra hệ thống với client GIẢ (không gọi mạng). KPI2-MARK:43
-import assert from "node:assert/strict";
-import { runHealthCheck, summarize, exportText, sanitizeText } from "../src/lib/healthCheck.js";
+  t('che email và token', () => {
+    assert.equal(H.scrub('a@b.com'), '[đã ẩn]');
+    assert.ok(!H.scrub('x eyJhbGciOi.abc123.def456 y').includes('eyJ'));
+    assert.ok(!H.scrub('sb_publishable_abcDEF123').includes('sb_publishable'));
+  });
 
-const fake = {
-  rpc: async () => ({ data: [{ name: "Bảng tasks tồn tại", ok: false, hint: "CREATE TABLE x" }], error: null }),
-  functions: {
-    invoke: async (fn) =>
-      fn === "change-username"
-        ? { data: null, error: { message: "x" } }
-        : { data: { ok: true, site_url: "https://a.github.io/kpi/" }, error: null },
-  },
-  from: () => ({ select: () => ({ eq: () => ({ eq: async () => ({ count: 1, error: null }) }) }) }),
-};
-const env = { VITE_SUPABASE_URL: "https://abc.supabase.co", VITE_SUPABASE_ANON_KEY: "khoa-gia" };
-const find = (items, s) => items.find((i) => i.name.includes(s));
+  t('tổng kết: Còn N mục cần làm', () => {
+    assert.equal(H.summarize(sample).failed, 2);
+    assert.equal(H.summarize(sample).text, 'Còn 2 mục cần làm');
+    assert.equal(H.summarize([{ name: 'A', ok: true }]).text, 'Hệ thống sẵn sàng');
+  });
 
-const items = await runHealthCheck({
-  supabase: fake, env, origin: "https://a.github.io/kpi/", fetchImpl: async () => ({ ok: true }),
-});
-assert.equal(find(items, "bootstrap-admin").ok, true);
-assert.equal(find(items, "change-username").ok, false);
-assert.match(find(items, "change-username").fix, /functions deploy change-username/);
-assert.equal(find(items, "Bảng tasks").ok, false);
-assert.equal(find(items, "đổi mật khẩu khởi tạo").ok, false);
-assert.equal(find(items, "Site URL").ok, true);
-assert.equal(summarize(items).pending, 3);
-assert.equal(summarize(items).text, "Còn 3 mục cần làm");
+  t('văn bản xuất ra không chứa email, khóa, lệnh sửa', () => {
+    const txt = H.toPlainText(sample, '2026-01-01T00:00:00.000Z');
+    assert.ok(txt.includes('✓ Mục A') && txt.includes('✗ Mục B'));
+    assert.ok(!txt.includes('@') && !txt.includes('eyJ') && !txt.includes('alter table'));
+    assert.ok(txt.includes('Còn 2 mục cần làm'));
+  });
 
-const bad = await runHealthCheck({
-  supabase: fake, env: {}, origin: "https://khac.example/",
-  fetchImpl: () => { throw new Error("không được gọi khi thiếu biến"); },
-});
-assert.equal(bad[0].ok, false);
-assert.equal(find(bad, "Kết nối").ok, false);
-assert.equal(find(bad, "Site URL").ok, false);
+  t('thiếu biến môi trường thì dừng sớm và báo ✗', async () => {
+    const r = await H.runHealthCheck({ env: {}, supabase: null, location: {} });
+    assert.equal(r.length, 1);
+    assert.equal(r[0].ok, false);
+    assert.ok(r[0].hint.includes('VITE_SUPABASE_URL'));
+  });
 
-const out = exportText(
-  [{ name: "Mục A", ok: false, hint: "liên hệ nguoi@kpi.local token eyJhbGciOiJIUzI1.NiIsInR5cCI6IkpX.VCJ9abc", fix: "CREATE TABLE x" }],
-  new Date("2026-03-02T08:00:00Z")
-);
-assert.ok(out.includes("✗ Mục A"));
-assert.ok(!out.includes("@") && !out.includes("eyJ") && !out.includes("CREATE TABLE"));
-assert.equal(sanitizeText("https://abc.supabase.co/x"), "[đã ẩn địa chỉ dự án]/x");
-
-console.log("PASS (healthcheck)");
+  await new Promise((r) => setTimeout(r, 50));
+  if (failed) { console.log('FAIL'); process.exit(1); }
+  console.log('PASS');
+})().catch((e) => { console.log('FAIL', e.message); process.exit(1); });

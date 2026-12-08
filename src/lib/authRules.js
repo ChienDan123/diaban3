@@ -1,53 +1,67 @@
-(file mới, không có đoạn cũ)
+(để trống, file mới)
 
 THAY BẰNG:
 
 ```js
-// YÊU CẦU (KPI2): quy tắc tên đăng nhập, mật khẩu và khóa tạm 5 phút sau 5 lần sai (hàm thuần). KPI2-MARK:30
-
-export const EMAIL_DOMAIN = "kpi.local";
-export const LOCK_THRESHOLD = 5;
+// YÊU CẦU (KPI2): quy tắc tên đăng nhập, mật khẩu và khóa tạm khi nhập sai (hàm thuần). KPI2-MARK:30
+export const FAKE_EMAIL_DOMAIN = 'kpi.local';
+export const GENERIC_LOGIN_ERROR = 'Tên đăng nhập hoặc mật khẩu không đúng';
+export const MAX_FAILS = 5;
 export const LOCK_MS = 5 * 60 * 1000;
 
+// Chữ thường, không dấu, bỏ khoảng trắng hai đầu
 export function normalizeUsername(raw) {
-  const s = String(raw ?? "")
+  return String(raw ?? '')
     .trim()
     .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d");
-  return /^[a-z0-9._-]{3,30}$/.test(s) ? s : null;
+    .replace(/đ/g, 'd')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
 }
 
-export function usernameToEmail(username) {
-  const u = normalizeUsername(username);
-  return u ? `${u}@${EMAIL_DOMAIN}` : null;
+export function validateUsername(raw) {
+  const value = normalizeUsername(raw);
+  if (value.length < 3 || value.length > 30) {
+    return { ok: false, value, error: 'Tên đăng nhập phải từ 3 đến 30 ký tự.' };
+  }
+  if (!/^[a-z0-9._-]+$/.test(value)) {
+    return { ok: false, value, error: 'Tên đăng nhập chỉ gồm chữ không dấu, số, dấu chấm, gạch dưới, gạch ngang.' };
+  }
+  return { ok: true, value, error: '' };
 }
 
-// Trả { ok, errors[] } với câu tiếng Việt.
-export function validatePassword(pw, username = "") {
-  const s = typeof pw === "string" ? pw : "";
+export function usernameToEmail(raw) {
+  const v = validateUsername(raw);
+  return v.ok ? `${v.value}@${FAKE_EMAIL_DOMAIN}` : null;
+}
+
+export function validatePassword(password, username = '') {
+  const pw = String(password ?? '');
   const errors = [];
-  if (s.length < 8) errors.push("Tối thiểu 8 ký tự");
-  if (!/[A-Z]/.test(s)) errors.push("Cần có chữ hoa");
-  if (!/[a-z]/.test(s)) errors.push("Cần có chữ thường");
-  if (!/[0-9]/.test(s)) errors.push("Cần có chữ số");
-  if (!/[^A-Za-z0-9]/.test(s)) errors.push("Cần có ký tự đặc biệt");
-  const u = normalizeUsername(username) || String(username || "").toLowerCase();
-  if (u && s.toLowerCase() === u) errors.push("Không được trùng tên đăng nhập");
+  if (pw.length < 8) errors.push('Tối thiểu 8 ký tự.');
+  if (!/[A-Z]/.test(pw)) errors.push('Cần có chữ hoa.');
+  if (!/[a-z]/.test(pw)) errors.push('Cần có chữ thường.');
+  if (!/[0-9]/.test(pw)) errors.push('Cần có chữ số.');
+  if (!/[^A-Za-z0-9]/.test(pw)) errors.push('Cần có ký tự đặc biệt.');
+  const u = normalizeUsername(username);
+  if (u && pw.toLowerCase() === u) errors.push('Mật khẩu không được trùng tên đăng nhập.');
   return { ok: errors.length === 0, errors };
 }
 
-// YÊU CẦU (KPI2): trạng thái khóa tạm {count, lockedUntil}; việc lưu trữ do nơi gọi làm. KPI2-MARK:31
-export function registerFailure(state, now) {
-  const s = state || { count: 0, lockedUntil: 0 };
-  if (s.lockedUntil > now) return s;
-  const count = (s.lockedUntil && s.lockedUntil <= now ? 0 : s.count) + 1;
-  return count >= LOCK_THRESHOLD ? { count, lockedUntil: now + LOCK_MS } : { count, lockedUntil: 0 };
+// Trạng thái khóa: { fails, lockedUntil }. Chỉ là lớp giao diện; chống dò mật khẩu thật do Supabase.
+export function newLoginState() {
+  return { fails: 0, lockedUntil: 0 };
 }
-export function registerSuccess() {
-  return { count: 0, lockedUntil: 0 };
+
+export function lockRemainingMs(state, now = Date.now()) {
+  return Math.max(0, (state?.lockedUntil || 0) - now);
 }
-export function lockRemainingMs(state, now) {
-  return Math.max(0, ((state && state.lockedUntil) || 0) - now);
+
+export function registerLoginFailure(state, now = Date.now()) {
+  const s = state || newLoginState();
+  if (lockRemainingMs(s, now) > 0) return { ...s };
+  const base = s.lockedUntil && s.lockedUntil <= now ? 0 : s.fails || 0;
+  const fails = base + 1;
+  if (fails >= MAX_FAILS) return { fails: 0, lockedUntil: now + LOCK_MS };
+  return { fails, lockedUntil: 0 };
 }

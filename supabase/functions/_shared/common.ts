@@ -1,77 +1,81 @@
-(trống, file mới)
+// YÊU CẦU (KPI2): hàm dùng chung cho Edge Function (tên đăng nhập, mật khẩu, kiểm tra người gọi). KPI2-MARK:20
+// Quy tắc chuẩn hóa giữ GIỐNG src/lib/authUtils.js.
+import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 
-THAY BẰNG:
+export type Svc = SupabaseClient;
+export const FAKE_DOMAIN = 'kpi.local';
+export const ROLES = ['admin', 'leader', 'deputy', 'member'];
 
-```ts
-// YÊU CẦU (KPI2): tiện ích dùng chung cho các Edge Function, không ghi log mật khẩu hay email. KPI2-MARK:20
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-
-export const ROLES = ["admin", "leader", "deputy", "member"] as const;
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+export const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS'
 };
 
 export function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' }
   });
 }
 
 export function preflight(req: Request): Response | null {
-  return req.method === "OPTIONS" ? new Response("ok", { headers: corsHeaders }) : null;
+  return req.method === 'OPTIONS' ? new Response('ok', { headers: corsHeaders }) : null;
 }
 
-export async function readBody(req: Request): Promise<Record<string, any>> {
+export async function readBody(req: Request): Promise<Record<string, unknown>> {
   try {
     const b = await req.json();
-    return b && typeof b === "object" ? b : {};
+    return b && typeof b === 'object' ? (b as Record<string, unknown>) : {};
   } catch {
     return {};
   }
 }
 
-// Chữ thường, không dấu, 3–30 ký tự gồm a-z 0-9 . _ -
-export function normalizeUsername(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  const s = raw
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d");
-  return /^[a-z0-9._-]{3,30}$/.test(s) ? s : null;
-}
-
-export const usernameToEmail = (u: string): string => `${u}@kpi.local`;
-
-export function validatePassword(pw: unknown, username?: string): string | null {
-  if (typeof pw !== "string" || pw.length < 8) return "Mật khẩu tối thiểu 8 ký tự";
-  if (!/[A-Z]/.test(pw)) return "Mật khẩu cần có chữ hoa";
-  if (!/[a-z]/.test(pw)) return "Mật khẩu cần có chữ thường";
-  if (!/[0-9]/.test(pw)) return "Mật khẩu cần có chữ số";
-  if (!/[^A-Za-z0-9]/.test(pw)) return "Mật khẩu cần có ký tự đặc biệt";
-  if (username && pw.toLowerCase() === username.toLowerCase()) return "Mật khẩu không được trùng tên đăng nhập";
-  return null;
-}
-
-// Khóa service_role chỉ nằm ở đây (biến môi trường do Supabase cấp cho Edge Function)
-export function adminClient() {
-  return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
-    auth: { persistSession: false, autoRefreshToken: false },
+export function serviceClient(): Svc {
+  return createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', {
+    auth: { persistSession: false, autoRefreshToken: false }
   });
 }
 
-// Xác định người gọi bằng JWT. Khóa anon hoặc JWT sai thì trả null.
-export async function getCaller(req: Request, admin: ReturnType<typeof adminClient>) {
-  const h = req.headers.get("Authorization") || "";
-  const token = h.startsWith("Bearer ") ? h.slice(7) : "";
+export function normalizeUsername(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const s = raw
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd');
+  return /^[a-z0-9._-]{3,30}$/.test(s) ? s : null;
+}
+
+export function usernameToEmail(raw: unknown): string | null {
+  const u = normalizeUsername(raw);
+  return u ? `${u}@${FAKE_DOMAIN}` : null;
+}
+
+// Trả về chuỗi lỗi, hoặc null nếu hợp lệ.
+export function validatePassword(pw: unknown, username: string): string | null {
+  if (typeof pw !== 'string' || pw.length < 8) return 'Mật khẩu tối thiểu 8 ký tự';
+  if (!/[A-Z]/.test(pw)) return 'Mật khẩu cần có chữ hoa';
+  if (!/[a-z]/.test(pw)) return 'Mật khẩu cần có chữ thường';
+  if (!/[0-9]/.test(pw)) return 'Mật khẩu cần có chữ số';
+  if (!/[^A-Za-z0-9]/.test(pw)) return 'Mật khẩu cần có ký tự đặc biệt';
+  if (pw.toLowerCase() === String(username || '').trim().toLowerCase()) return 'Mật khẩu không được trùng tên đăng nhập';
+  return null;
+}
+
+// Xác thực người gọi bằng JWT trong header Authorization. Khóa anon không phải người dùng nên trả null.
+export async function getCaller(req: Request, service: Svc): Promise<{ id: string; role: string } | null> {
+  const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   if (!token) return null;
-  const { data, error } = await admin.auth.getUser(token);
-  if (error || !data?.user) return null;
-  const { data: p } = await admin.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
-  return { id: data.user.id, role: String(p?.role ?? "") };
+  const { data, error } = await service.auth.getUser(token);
+  if (error || !data.user) return null;
+  const { data: prof } = await service
+    .from('profiles')
+    .select('role, is_locked')
+    .eq('id', data.user.id)
+    .maybeSingle();
+  if (!prof || prof.is_locked) return null;
+  return { id: data.user.id, role: String(prof.role) };
 }
