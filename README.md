@@ -56,3 +56,21 @@ Web app tiếng Việt cho nhóm nhỏ (1 người quản lý + 7 thành viên):
 Sau khi chạy `supabase/schema.sql`, chạy tiếp `supabase/security.sql` trong SQL Editor.
 Cuối cùng chạy `supabase/upgrade.sql` (bắt buộc trước khi dùng bản mới).
 Sau đó chạy `supabase/admin.sql`. Nếu chạy lại `security.sql` thì phải chạy lại `admin.sql`.
+
+<!-- YÊU CẦU (NC): hướng dẫn đăng nhập bằng tên đăng nhập, quản trị, kiểm tra hệ thống NC-MARK:70 -->
+## Nâng cấp NC: đăng nhập bằng tên đăng nhập và quản trị
+
+<!-- YÊU CẦU (NC): bổ sung cờ Google, thứ tự triển khai, giới hạn đã biết NC-MARK:71 -->
+### Bổ sung bắt buộc đọc
+
+Nút đăng nhập Google được giữ trong mã nhưng ẩn mặc định. Muốn bật, đặt `VITE_ENABLE_GOOGLE=true` khi build (trong `.env.local` hoặc Secrets của GitHub Actions). Mặc định chỉ có đăng nhập bằng tên đăng nhập.
+<!-- YÊU CẦU (NC): trình tự triển khai và giới hạn đã biết NC-MARK:72 -->
+- Trình tự: chạy `supabase/migrations/NC_001_upgrade.sql` rồi `supabase/migrations/NC_002_must_change.sql`, triển khai Edge Function `admin-user`, chạy `node scripts/create-admin.mjs` một lần, đăng nhập tên admin để đổi mật khẩu, bấm nút Kiểm tra hệ thống ở trang Quản trị, rồi chạy `supabase/tests/NC_rls_check.sql`.
+- Tắt đăng ký công khai: Supabase, mục Authentication, Providers, Email, tắt Allow new users to sign up. Tài khoản chỉ do admin tạo qua Edge Function.
+- Đặt mật khẩu khởi tạo bằng lệnh `supabase secrets set ADMIN_INITIAL_PASSWORD=MAT_KHAU_KHOI_TAO --project-ref MA_DU_AN`.
+- Khi chạy create-admin, đặt địa chỉ dự án, khóa dịch vụ và mật khẩu khởi tạo thành biến môi trường ngay trong cửa sổ lệnh (tên biến ghi ở đầu tệp), không lưu vào tệp nào.
+- Giới hạn dò tên đăng nhập: hàm `login_lookup` cho người chưa đăng nhập tra tên, nên ai gọi thẳng API vẫn có thể dò xem tên có tồn tại. Hạn chế bằng tên khó đoán, mật khẩu mạnh, khóa tạm 5 lần sai trong 15 phút và xem nhật ký Supabase.
+- Giới hạn khóa tạm: khóa theo tên đăng nhập nên người ngoài có thể cố ý khóa tạm một tài khoản 15 phút. Nếu admin bị khóa, chờ 15 phút hoặc chạy trong SQL Editor: `delete from public.login_attempts where username = 'admin';`
+
+<!-- YÊU CẦU (KPI2): luồng triển khai KPI2, thay cho phần NC ở trên khi hai phần khác nhau. KPI2-MARK:73 -->
+## Nâng cấp KPI2: đăng nhập, quản trị, kế hoạch, kiểm tra hệ thống

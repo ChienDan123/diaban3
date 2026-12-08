@@ -7,8 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node tests/scoring.test.js && node tests/sensitive.test.js && node tests/recurrence.test.js && node tests/exporters.test.js && node tests/jsx-syntax.test.js && node tests/ui-classes.test.js && node tests/schema-sanity.test.js && node tests/data-alerts.test.js && node tests/ui-features.test.js && node tests/data-filter.test.js && node tests/task-actions.test.js && node tests/round2.test.js && node tests/round3.test.js && node tests/round4.test.js && node tests/admin.test.js",
-    "check:jsx": "node tests/jsx-syntax.test.js"
+    "test": "node tests/scoring.test.js && node tests/sensitive.test.js && node tests/recurrence.test.js && node tests/exporters.test.js && node tests/jsx-syntax.test.js && node tests/ui-classes.test.js && node tests/schema-sanity.test.js && node tests/data-alerts.test.js && node tests/ui-features.test.js && node tests/data-filter.test.js && node tests/task-actions.test.js && node tests/round2.test.js && node tests/round3.test.js && node tests/round4.test.js && node tests/admin.test.js && node tests/schedule.test.js && node tests/nc-data.test.js && node tests/nc-core.test.js && node tests/nc-ui.test.js && node tests/nc-gate.test.js && node tests/nc-roles.test.js && node tests/planner.test.js && node tests/kpi2-roles.test.js && node tests/kpi2-files.test.js && node tests/kpi2-theme.test.js && node tests/kpi2-wiring.test.js && node tests/kpi2-ui.test.js",
+    "check:jsx": "node tests/jsx-syntax.test.js",
+    "posttest": "node tests/kpi2-fix.test.js && node tests/greeting.test.js && node tests/kpi2-server.test.js && node tests/kpi2-plan.test.js && node tests/kpi2-login.test.js && node tests/kpi2-restore.test.js && node tests/kpi2-audit.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

@@ -22,8 +22,9 @@ export default defineConfig({
         scope: base,
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#faf8f3',
-        theme_color: '#234280',
+        // YÊU CẦU (KPI2): màu nền và màu chủ đề ứng dụng cài được theo xanh lá KPI2-MARK:69
+        background_color: '#F0FDF4',
+        theme_color: '#15803D',
         lang: 'vi',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
@@ -34,15 +35,11 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: 'index.html',
+        // YÊU CẦU (NC): không cache phản hồi API giữa các tài khoản NC-MARK:26
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/.*\.supabase\.co\/.*/i,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'du-lieu-da-tai',
-              networkTimeoutSeconds: 5,
-              expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 * 24 * 7 }
-            }
+            handler: 'NetworkOnly'
           }
         ]
       }
