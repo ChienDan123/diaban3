@@ -1,11 +1,7 @@
-(file mới, không có đoạn cũ)
-
-THAY BẰNG:
-
-```jsx
 // YÊU CẦU (KPI2): bảng "Kiểm tra hệ thống" cho trang Quản trị; nhận client supabase qua props, màu sẽ đổi theo token ở nhánh G. KPI2-MARK:42
 import { useState } from "react";
-import { runHealthCheck, summarize, exportText } from "../lib/healthCheck.js";
+// YÊU CẦU (KPI2): healthCheck.js xuất toPlainText, không có exportText KPI2-MARK:43
+import { runHealthCheck, summarize, toPlainText as exportText } from "../lib/healthCheck.js";
 
 export default function SystemCheckPanel({ supabase, guideBaseUrl = "" }) {
   const [items, setItems] = useState(null);
@@ -19,7 +15,8 @@ export default function SystemCheckPanel({ supabase, guideBaseUrl = "" }) {
       const res = await runHealthCheck({
         supabase,
         env: import.meta.env,
-        origin: window.location.origin + window.location.pathname,
+        // YÊU CẦU (KPI2): healthCheck đọc tham số location (origin + pathname), không phải origin KPI2-MARK:43
+        location: window.location,
       });
       setItems(res);
     } finally {

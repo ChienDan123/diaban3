@@ -8,9 +8,12 @@ import {
   filterLogs, aggregate, exportRows, buildAlerts, canEditLog, isOpenTask, taskStart, periodRange
 } from '../lib/progress.js';
 import { validateFields } from '../lib/sensitive.js';
+// YÊU CẦU (KPI2): thống kê theo người và theo nhãn KPI2-MARK:58
+import { summarizeBy } from '../lib/statsBy.js';
 import { localDate } from '../lib/taskActions.js';
 
-const FIELD = 'mt-1 min-h-touch w-full rounded-xl border border-slate-300 px-3 dark:border-slate-600 dark:bg-slate-900';
+// YÊU CẦU (KPI2): ô nhập dùng token màu chủ đề. KPI2-MARK:62
+const FIELD = 'mt-1 min-h-touch w-full rounded-xl border border-kpi-border bg-kpi-card px-3 text-kpi-text';
 const UNITS = [['day', 'Theo ngày'], ['week', 'Theo tuần'], ['month', 'Theo tháng']];
 
 export default function ThongKe() {
@@ -58,6 +61,9 @@ export default function ThongKe() {
   const titleOf = (id) => (tasks.find((t) => t.id === id) || {}).title || '—';
   const shown = filterLogs(logs, { userId, taskId, tag, text: q });
   const totals = aggregate(shown, unit);
+  // YÊU CẦU (KPI2): gom theo người và theo nhãn từ cùng bộ lọc KPI2-MARK:58
+  const byUser = summarizeBy(shown, 'user', { nameOf });
+  const byTag = summarizeBy(shown, 'tag');
   const sum = shown.reduce((s, l) => s + (Number(l.qty) || 0), 0);
   const alerts = buildAlerts({ tasks: userId ? tasks.filter((t) => t.assignee_id === userId) : tasks, logs: allLogs, today, cfg });
 
@@ -93,6 +99,9 @@ export default function ThongKe() {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(exportRows(shown, { taskTitle: titleOf, userName: nameOf })), 'Bao cao');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Kỳ', 'Số lượng'], ...totals.map((t) => [t.key, t.qty])]), 'Tong hop');
+    // YÊU CẦU (KPI2): thêm hai trang tính theo người và theo nhãn KPI2-MARK:58
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Người', 'Số lượng', 'Số báo cáo'], ...byUser.map((r) => [r.label, r.qty, r.count])]), 'Theo nguoi');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Nhãn', 'Số lượng', 'Số báo cáo'], ...byTag.map((r) => [r.label, r.qty, r.count])]), 'Theo nhan');
     XLSX.writeFile(wb, `bao-cao-${from}-${to}.xlsx`);
   };
 
@@ -134,14 +143,34 @@ export default function ThongKe() {
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {UNITS.map(([k, label]) => (
-          <button key={k} type="button" onClick={() => setUnit(k)} className={`min-h-touch rounded-xl border px-3 ${unit === k ? 'border-brand-700 bg-brand-50 dark:bg-slate-800' : 'border-slate-300 dark:border-slate-600'}`}>{label}</button>
+          <button key={k} type="button" onClick={() => setUnit(k)} className={`min-h-touch rounded-xl border px-3 ${unit === k ? 'border-brand-700 bg-brand-50 dark:bg-kpi-bg' : 'border-kpi-border'}`}>{label}</button>
         ))}
         <span>{`Tổng số lượng: ${sum}`}</span>
       </div>
       <ul className="mt-2 flex flex-wrap gap-2">
-        {totals.map((t) => <li key={t.key} className="rounded-xl border border-slate-200 px-2 py-1 dark:border-slate-700">{`${t.key}: ${t.qty}`}</li>)}
+        {totals.map((t) => <li key={t.key} className="rounded-xl border border-kpi-border px-2 py-1">{`${t.key}: ${t.qty}`}</li>)}
         {totals.length === 0 && <li>{'Không có báo cáo trong kỳ đã chọn.'}</li>}
       </ul>
+
+      {/* YÊU CẦU (KPI2): thống kê theo người (chỉ người quản lý) và theo nhãn KPI2-MARK:58 */}
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        {isManager ? (
+          <section aria-label="Thống kê theo người">
+            <h2 className="font-semibold">{'Theo người'}</h2>
+            <ul className="mt-1 space-y-1">
+              {byUser.map((r) => <li key={r.key}>{`${r.label}: ${r.qty} (${r.count} báo cáo)`}</li>)}
+              {byUser.length === 0 && <li>{'Chưa có số liệu.'}</li>}
+            </ul>
+          </section>
+        ) : null}
+        <section aria-label="Thống kê theo nhãn">
+          <h2 className="font-semibold">{'Theo nhãn'}</h2>
+          <ul className="mt-1 space-y-1">
+            {byTag.map((r) => <li key={r.key}>{`${r.label}: ${r.qty} (${r.count} báo cáo)`}</li>)}
+            {byTag.length === 0 && <li>{'Chưa có số liệu.'}</li>}
+          </ul>
+        </section>
+      </div>
 
       <div className="mt-4 overflow-x-auto">
         <table className="w-full border-collapse">
@@ -159,8 +188,8 @@ export default function ThongKe() {
                 <td className="border-b p-2">
                   {canEditLog(l, profile.id) ? (
                     <>
-                      <button type="button" onClick={() => edit(l)} className="min-h-touch rounded-xl border border-slate-300 px-3 dark:border-slate-600">{'Sửa'}</button>
-                      <button type="button" onClick={() => remove(l)} className="ml-2 min-h-touch rounded-xl border border-rose-400 px-3">{'Xóa'}</button>
+                      <button type="button" onClick={() => edit(l)} className="min-h-touch rounded-xl border border-kpi-border px-3">{'Sửa'}</button>
+                      <button type="button" onClick={() => remove(l)} className="ml-2 min-h-touch rounded-xl border border-kpi-danger px-3">{'Xóa'}</button>
                     </>
                   ) : null}
                 </td>

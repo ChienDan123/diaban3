@@ -1,65 +1,62 @@
-// YÊU CẦU (KPI2): tạo admin đúng một lần, mật khẩu đọc từ Secret ADMIN_BOOTSTRAP_PASSWORD. KPI2-MARK:21
-import { json, preflight, readBody, serviceClient, usernameToEmail, type Svc } from '../_shared/common.ts';
-
-async function findUserIdByEmail(service: Svc, email: string): Promise<string | null> {
-  for (let page = 1; page <= 20; page++) {
-    const { data, error } = await service.auth.admin.listUsers({ page, perPage: 200 });
-    if (error || !data) return null;
-    const hit = data.users.find((u) => (u.email || '').toLowerCase() === email);
-    if (hit) return hit.id;
-    if (data.users.length < 200) return null;
-  }
-  return null;
-}
+// YÊU CẦU (KPI2): tạo tài khoản admin đúng một lần, mật khẩu khởi tạo đọc từ Secret ADMIN_BOOTSTRAP_PASSWORD. KPI2-MARK:21
+import {
+  corsHeaders,
+  json,
+  readBody,
+  makeAdminClient,
+  countAdmins,
+  toFakeEmail,
+  PROFILE_TABLE,
+  PROFILE_ID_COL,
+} from "../_shared/common.ts";
 
 Deno.serve(async (req: Request) => {
-  const pre = preflight(req);
-  if (pre) return pre;
-  if (req.method !== 'POST') return json({ error: 'Phương thức không hợp lệ' }, 405);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ ok: false, message: "Phương thức không hợp lệ" }, 405);
+
+  const body = await readBody(req);
+  if (body.ping === true) return json({ ok: true, fn: "bootstrap-admin" });
 
   try {
-    const body = await readBody(req);
-    const service = serviceClient();
-    const { count, error: cErr } = await service
-      .from('profiles')
-      .select('id', { count: 'exact', head: true })
-      .eq('role', 'admin');
-    const adminExists = cErr ? null : (count ?? 0) > 0;
-    const secret = Deno.env.get('ADMIN_BOOTSTRAP_PASSWORD') ?? '';
-
-    if (body.ping === true) {
-      return json({ ok: true, name: 'bootstrap-admin', admin_exists: adminExists, secret_set: secret.length > 0 });
+    const initPw = Deno.env.get("ADMIN_BOOTSTRAP_PASSWORD");
+    if (!initPw) {
+      return json({ ok: false, code: "no_secret", message: "Chưa đặt Secret ADMIN_BOOTSTRAP_PASSWORD" }, 500);
     }
-    if (cErr) return json({ error: 'Chưa chạy migration hoặc không đọc được bảng profiles' }, 500);
-    if (adminExists) return json({ error: 'Đã có tài khoản admin, hàm này chỉ chạy một lần' }, 409);
-    if (!secret) return json({ error: 'Chưa đặt Secret ADMIN_BOOTSTRAP_PASSWORD' }, 500);
-    if (secret.length < 6) return json({ error: 'Secret ADMIN_BOOTSTRAP_PASSWORD quá ngắn' }, 500);
+    const admin = makeAdminClient();
 
-    const email = usernameToEmail('admin') as string;
-    let userId: string | null = null;
-    const created = await service.auth.admin.createUser({
-      email,
-      password: secret,
+    let existing = 0;
+    try {
+      existing = await countAdmins(admin);
+    } catch {
+      return json({ ok: false, code: "db_error", message: "Không đọc được bảng hồ sơ. Hãy chạy migration trước" }, 500);
+    }
+    if (existing > 0) {
+      return json({ ok: false, code: "already", message: "Đã có tài khoản quản trị, hàm không chạy lại" }, 409);
+    }
+
+    const { data, error } = await admin.auth.admin.createUser({
+      email: toFakeEmail("admin"),
+      password: initPw,
       email_confirm: true,
-      user_metadata: { username: 'admin' }
+      user_metadata: { username: "admin" },
     });
-    if (created.error) {
-      // Có thể còn tài khoản auth dở dang từ lần chạy trước: dùng lại và đặt lại mật khẩu.
-      userId = await findUserIdByEmail(service, email);
-      if (!userId) return json({ error: 'Không tạo được tài khoản admin' }, 500);
-      const upd = await service.auth.admin.updateUserById(userId, { password: secret, email_confirm: true });
-      if (upd.error) return json({ error: 'Không đặt được mật khẩu khởi tạo' }, 500);
-    } else {
-      userId = created.data.user.id;
+    if (error || !data?.user) {
+      return json({ ok: false, code: "create_failed", message: "Không tạo được tài khoản quản trị (tên admin có thể đã tồn tại hoặc mật khẩu Secret không đạt yêu cầu của Supabase)" }, 500);
     }
 
-    const { error: pErr } = await service
-      .from('profiles')
-      .upsert({ id: userId, username: 'admin', role: 'admin', must_change_password: true }, { onConflict: 'id' });
-    if (pErr) return json({ error: 'Không ghi được hồ sơ admin' }, 500);
+    const { error: pErr } = await admin
+      .from(PROFILE_TABLE)
+      .upsert(
+        { [PROFILE_ID_COL]: data.user.id, username: "admin", role: "admin", must_change_password: true },
+        { onConflict: PROFILE_ID_COL },
+      );
+    if (pErr) {
+      await admin.auth.admin.deleteUser(data.user.id);
+      return json({ ok: false, code: "profile_failed", message: "Không ghi được hồ sơ admin. Hãy kiểm tra migration, đã hoàn tác việc tạo tài khoản" }, 500);
+    }
 
-    return json({ ok: true, message: 'Đã tạo admin. Hãy đăng nhập và đổi mật khẩu ngay.' });
-  } catch {
-    return json({ error: 'Có lỗi xử lý' }, 500);
+    return json({ ok: true, message: "Đã tạo tài khoản admin. Hãy đăng nhập và đổi mật khẩu ngay" });
+  } catch (_e) {
+    return json({ ok: false, message: "Lỗi hệ thống" }, 500);
   }
 });

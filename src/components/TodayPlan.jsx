@@ -8,6 +8,8 @@ import { validateFields } from '../lib/sensitive.js';
 import { localDate } from '../lib/taskActions.js';
 // YÊU CẦU (KPI2): câu động viên và huy hiệu KPI2-MARK:69
 import { getEncouragement, getBadges, scheduleToInfo } from '../lib/greeting.js';
+// YÊU CẦU (KPI2): chữ "Hôm nay cần X · Đã làm Y · Còn lại Z" và thông báo vượt chỉ tiêu KPI2-MARK:50
+import { todayLine } from '../lib/todayCard.js';
 // YÊU CẦU (KPI2): câu động viên và huy hiệu KPI2-MARK:50
 
 // YÊU CẦU (KPI2): viền ô nhập đủ rõ (3:1) và nền tối xanh lá KPI2-MARK:69
@@ -60,7 +62,9 @@ function PlanCard({ task, s, userId, onChanged, tags = [] }) {
       <p className={s.status === 'overdue' ? 'text-rose-700 dark:text-rose-300' : 'text-kpi-muted'}>
         {`${STATUS_LABEL[s.status]}${s.status === 'overdue' ? `: còn thiếu ${s.shortQty}` : ''}`}
       </p>
-      <p>{`Hôm nay cần làm: ${s.todayTarget} · Đã làm hôm nay: ${s.todayDone} · Còn cả kỳ: ${s.leftQty} · Hạn ${String(task.due_date).slice(0, 10)}`}</p>
+      {/* YÊU CẦU (KPI2): thẻ Hôm nay cần X · Đã làm Y · Còn lại Z KPI2-MARK:50 */}
+      <p className="font-medium">{todayLine(s)}</p>
+      <p className="text-xs">{`Còn cả kỳ: ${s.leftQty} · Hạn ${String(task.due_date).slice(0, 10)}`}</p>
       {/* YÊU CẦU (KPI2): thanh tiến độ có hiệu ứng, huy hiệu KPI2-MARK:50 */}
       {/* YÊU CẦU (KPI2): trình đọc màn hình đọc được tiến độ KPI2-MARK:59 */}
       <div className="kpi-progress mt-2" role="progressbar" aria-label="Tiến độ" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
@@ -69,6 +73,7 @@ function PlanCard({ task, s, userId, onChanged, tags = [] }) {
       <p className="text-xs">{`${s.doneTotal}/${planned} (${pct}%)`}</p>
       {badges.map((b) => <span key={b.key} className="kpi-badge mt-1">{b.label}</span>)}
       {cheer ? <p className="mt-1">{cheer}</p> : null}
+      {/* YÊU CẦU (KPI2): câu vượt và hụt chỉ tiêu lấy từ getEncouragement, không thêm câu riêng KPI2-MARK:50 */}
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <button type="button" disabled={busy} onClick={() => send(1)} className="min-h-touch rounded-xl border border-brand-700 px-3 font-semibold text-brand-700 dark:border-brand-100 dark:text-brand-100">{'+1'}</button>
         <input type="number" min={1} aria-label="Số lượng báo cáo" className={`${FIELD} w-20`} value={qty} onChange={(e) => setQty(e.target.value)} />

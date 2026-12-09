@@ -1,4 +1,6 @@
 // YÊU CẦU (NC): dựng báo cáo Kiểm tra hệ thống từ kết quả trình duyệt và hàm system_check() NC-MARK:33
+// YÊU CẦU (KPI2): văn bản xuất ra phải che email, token, khóa. KPI2-MARK:46
+import { scrub } from './healthCheck.js';
 
 // YÊU CẦU (KPI2): thêm kết quả ping, kpi_health_check, lệnh sửa KPI2-MARK:41
 export function buildReport({ env = {}, reachable = false, session = false, ping = null, db = null, pings = [], health = null, address = '' } = {}) {
@@ -69,8 +71,9 @@ export function buildReport({ env = {}, reachable = false, session = false, ping
 
 const MARK = { ok: '✓', miss: '✗', todo: '!' };
 
+// YÊU CẦU (KPI2): che email, token, khóa trong văn bản xuất ra để gửi nhờ hỗ trợ. KPI2-MARK:46
 export function reportText(rows) {
   return (rows || [])
-    .map((r) => `${MARK[r.status] || '?'} ${r.label}${r.fix ? ` — Cách sửa: ${r.fix}` : ''}${r.sql ? ` — SQL: ${r.sql}` : ''}`)
+    .map((r) => scrub(`${MARK[r.status] || '?'} ${r.label}${r.fix ? ` — Cách sửa: ${r.fix}` : ''}${r.sql ? ` — SQL: ${r.sql}` : ''}`))
     .join('\n');
 }

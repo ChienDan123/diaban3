@@ -1,59 +1,77 @@
-<!-- YÊU CẦU (KPI2): hướng dẫn triển khai đăng nhập, vai trò, kế hoạch. KPI2-MARK:70 -->
-# Hướng dẫn triển khai (KPI2)
+<!-- YÊU CẦU (KPI2): hướng dẫn thiết lập đăng nhập, Edge Function, kiểm tra hệ thống; mã neo trùng mã bước trong src/lib/healthCheck.js. KPI2-MARK:70 -->
+# Hướng dẫn thiết lập KPI2
 
-Không ghi mật khẩu khởi tạo, khóa service_role hay file .env lên GitHub.
+Làm lần lượt từ Bước 1 đến Bước 10. Không ghi mật khẩu hay khóa bí mật vào bất kỳ file nào trong dự án.
 
-<a id="cau-hinh-env"></a>
-## Bước 0. Biến cấu hình giao diện
+<a id="buoc-1"></a><a id="cau-hinh-env"></a>
+## Bước 1. Cấu hình biến môi trường
 
-Tạo file .env ở thư mục gốc (không đưa lên GitHub):
+Sao chép `.env.example` thành `.env.local` rồi điền:
 
-    VITE_SUPABASE_URL=địa chỉ dự án Supabase
-    VITE_SUPABASE_ANON_KEY=khóa anon (công khai)
-    VITE_SITE_URL=địa chỉ trang đang chạy, ví dụ https://ten.github.io/ten-kho
-    VITE_ENABLE_GOOGLE_LOGIN=false
+    VITE_SUPABASE_URL=https://<MÃ_DỰ_ÁN>.supabase.co
+    VITE_SUPABASE_ANON_KEY=<KHÓA_ANON>
+    VITE_SITE_URL=<ĐỊA_CHỈ_TRANG_ĐANG_CHẠY>
 
-Khi đưa lên mạng, nhập các biến này vào Secrets/Variables của nơi triển khai. Khóa service_role KHÔNG đặt ở đây.
+Khóa anon là khóa công khai. Khi đưa lên GitHub Pages, thêm cùng các tên này ở Settings, Secrets and variables, Actions và bảo đảm bước build trong workflow truyền chúng vào. Không bao giờ đưa khóa service_role vào các biến `VITE_*`.
 
-<a id="chay-migration"></a>
-## Bước 1. Chạy migration
+<a id="buoc-2"></a><a id="chay-migration"></a>
+## Bước 2. Chạy migration cơ sở dữ liệu
 
-Trong Supabase: SQL Editor, dán nội dung supabase/migrations/002_auth_plans.sql rồi chạy. Chạy lại nhiều lần không hỏng dữ liệu. Nếu báo thiếu bảng tasks, chạy supabase/schema.sql trước.
+Mở Supabase, vào SQL Editor. Nếu chưa chạy các file nâng cấp trước (`supabase/migrations/NC_001_upgrade.sql`, `supabase/migrations/NC_002_must_change.sql`) thì chạy trước. Sau đó dán toàn bộ `supabase/migrations/002_auth_plans.sql` và bấm Run.
 
-<a id="tat-xac-nhan-email"></a>
-## Bước 2. Tắt xác nhận email
+<a id="buoc-3"></a><a id="tat-xac-nhan-email"></a>
+## Bước 3. Tắt xác nhận email
 
-Authentication, Sign In / Providers (hoặc Providers), Email, tắt "Confirm email". Cần tắt vì tên đăng nhập được đổi thành email giả dạng ten@kpi.local.
+Email đăng nhập là email giả dạng `<tên>@kpi.local` nên phải tắt xác nhận email. Vào Authentication, Providers, Email, tắt "Confirm email", rồi lưu. Nên tắt thêm "Allow new users to sign up": tài khoản chỉ do admin tạo.
 
-<a id="dat-secret"></a>
-## Bước 3. Đặt Secret mật khẩu khởi tạo
+<a id="buoc-4"></a>
+## Bước 4. Cài và liên kết Supabase CLI
 
-Tự chọn mật khẩu khởi tạo cho admin. Đặt bằng giao diện (Edge Functions, Secrets, tên ADMIN_BOOTSTRAP_PASSWORD) hoặc bằng lệnh:
-
-    supabase secrets set ADMIN_BOOTSTRAP_PASSWORD=<mật khẩu khởi tạo bạn tự chọn>
-
-<a id="deploy-ham"></a>
-## Bước 4. Triển khai Edge Function
-
+    npm install -g supabase
     supabase login
-    supabase link --project-ref <mã dự án>
-    supabase functions deploy bootstrap-admin
-    supabase functions deploy change-username
-    supabase functions deploy admin-manage-user
+    supabase link --project-ref <MÃ_DỰ_ÁN>
 
-<a id="goi-bootstrap"></a>
-## Bước 5. Tạo admin (chỉ chạy một lần)
+<a id="buoc-5"></a>
+## Bước 5. Đặt Secret mật khẩu khởi tạo cho admin
 
-    curl.exe -X POST "https://<mã dự án>.supabase.co/functions/v1/bootstrap-admin" -H "Authorization: Bearer <khóa anon>" -H "Content-Type: application/json" -d "{}"
+Tự chọn mật khẩu khởi tạo rồi đặt vào Secret. Mật khẩu chỉ nằm trong Supabase, không nằm trong mã nguồn:
 
-Kết quả {"ok":true} nghĩa là đã tạo. Chạy lần hai sẽ bị từ chối. Đăng nhập với tên "admin" và mật khẩu khởi tạo bạn đã đặt ở Bước 3; web bắt đổi mật khẩu ngay.
+    supabase secrets set ADMIN_BOOTSTRAP_PASSWORD=<MẬT_KHẨU_KHỞI_TẠO> --project-ref <MÃ_DỰ_ÁN>
 
-<a id="url-dang-nhap"></a>
-## Bước 6. Địa chỉ trang (Site URL)
+Cũng có thể vào Edge Functions, mục Secrets, thêm khóa `ADMIN_BOOTSTRAP_PASSWORD`. Khóa dịch vụ do Supabase tự cấp cho Edge Function, không dán vào mã.
 
-Authentication, URL Configuration: đặt Site URL đúng bằng địa chỉ trang đang chạy; thêm địa chỉ đó (kèm /#/ nếu cần) vào Redirect URLs. Đặt VITE_SITE_URL cùng giá trị.
+<a id="buoc-6"></a><a id="deploy-ham"></a>
+## Bước 6. Triển khai 3 Edge Function
 
-<a id="kiem-tra-he-thong"></a>
-## Bước 7. Kiểm tra bằng nút "Kiểm tra hệ thống"
+    supabase functions deploy bootstrap-admin --project-ref <MÃ_DỰ_ÁN>
+    supabase functions deploy change-username --project-ref <MÃ_DỰ_ÁN>
+    supabase functions deploy admin-manage-user --project-ref <MÃ_DỰ_ÁN>
 
-Đăng nhập admin, vào Quản trị, bấm "Kiểm tra hệ thống". Mỗi mục ✗ có nút "Sao chép lệnh sửa" và liên kết về đúng bước ở trên. Bấm "Xuất kết quả" để lấy văn bản gửi nhờ hỗ trợ (đã che email và khóa).
+<a id="buoc-7"></a>
+## Bước 7. Gọi bootstrap-admin để tạo tài khoản admin (chỉ một lần)
+
+Thay `<MÃ_DỰ_ÁN>` và `<KHÓA_ANON>`:
+
+    curl.exe -X POST "https://<MÃ_DỰ_ÁN>.supabase.co/functions/v1/bootstrap-admin" -H "Authorization: Bearer <KHÓA_ANON>" -H "Content-Type: application/json" -d "{}"
+
+Kết quả có `"ok":true` là thành công. Gọi lần hai bị từ chối với mã `already_bootstrapped` vì đã có admin.
+
+<a id="buoc-8"></a><a id="url-dang-nhap"></a>
+## Bước 8. Khai báo địa chỉ trang web (Site URL)
+
+Vào Authentication, URL Configuration. Site URL là địa chỉ trang đang chạy, ví dụ `https://<tên-tài-khoản>.github.io/<tên-repo>/`. Redirect URLs là cùng địa chỉ kèm `/**`, thêm `http://localhost:5173/**` khi chạy thử trên máy.
+
+<a id="buoc-9"></a>
+## Bước 9. Đăng nhập admin và đổi mật khẩu
+
+Mở web, đăng nhập bằng tên đăng nhập `admin` và mật khẩu khởi tạo bạn đã đặt ở Bước 5. Hệ thống bắt đổi mật khẩu ngay: tối thiểu 8 ký tự, có chữ hoa, chữ thường, số, ký tự đặc biệt, không trùng tên đăng nhập.
+
+<a id="buoc-10"></a>
+## Bước 10. Kiểm tra bằng nút "Kiểm tra hệ thống"
+
+Vào trang Quản trị, bấm "Kiểm tra hệ thống". Mục nào ✗ có lệnh sửa và mã bước tương ứng ở trên. Khi cần hỗ trợ, bấm nút xuất văn bản rồi gửi (nội dung xuất đã che email và khóa).
+
+<!-- YÊU CẦU (KPI2): lưu ý bảo mật, không ghi mật khẩu khởi tạo vào file nào. KPI2-MARK:71 -->
+## Lưu ý bảo mật
+
+Chỉ đưa `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` và `VITE_SITE_URL` vào cấu hình giao diện. Việc chặn người chưa đăng nhập do chính sách RLS trong Supabase đảm nhiệm, không chỉ dựa vào giao diện.

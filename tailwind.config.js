@@ -29,6 +29,11 @@ export default {
                                     warn: 'var(--kpi-warn)',
                                     'on-warn': 'var(--kpi-on-warn)'
                                 },
+        // YÊU CẦU (KPI2): thang xám đổi sang tông xanh cho mọi trang, sửa một chỗ. KPI2-MARK:63
+        slate: {
+          50: '#F0FDF4', 100: '#DCFCE7', 200: '#BBF7D0', 300: '#A7D9B8', 400: '#7FB894',
+          500: '#47705A', 600: '#3A5E4A', 700: '#2C4F3B', 800: '#14432A', 900: '#0B3A20', 950: '#052E16'
+        },
         brand: {
           50: '#F0FDF4',
           100: '#DCFCE7',

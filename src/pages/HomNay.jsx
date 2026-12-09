@@ -113,10 +113,10 @@ export default function HomNay() {
         <button type="button" onClick={() => inc(t)} className="min-h-touch rounded-xl border border-slate-300 px-3 text-xs dark:border-slate-600" aria-label="Tăng một">
           <Plus size={14} aria-hidden="true" className="inline" /> 1
         </button>
-        <button type="button" onClick={() => complete(t)} className="min-h-touch rounded-xl bg-emerald-600 px-3 text-xs text-white">
+        <button type="button" onClick={() => complete(t)} className="min-h-touch rounded-xl bg-brand-700 px-3 text-xs text-white">
           <CheckCircle2 size={14} aria-hidden="true" className="inline" /> Hoàn thành
         </button>
-        <button type="button" onClick={() => rework(t)} className="min-h-touch rounded-xl bg-amber-500 px-3 text-xs text-white">
+        <button type="button" onClick={() => rework(t)} className="min-h-touch rounded-xl bg-amber-700 px-3 text-xs text-white">
           <RefreshCcw size={14} aria-hidden="true" className="inline" /> Cần sửa
         </button>
         <button type="button" onClick={() => remind(t)} className="min-h-touch rounded-xl bg-rose-600 px-3 text-xs text-white">

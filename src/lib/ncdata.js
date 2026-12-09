@@ -319,6 +319,8 @@ export async function copyPreviousPlan({ ownerId, type, range, catalog = [], cre
   const prev = await findPlan(ownerId, type, prevRange.start);
   if (!prev) return 0;
   const cur = await ensurePlan(ownerId, type, range);
+  // YÊU CẦU (KPI2): mang theo tiêu đề kế hoạch kỳ trước, không đè tiêu đề đã đặt. KPI2-MARK:59
+  if (prev.title && !cur.title) await setPlanTitle(ownerId, type, range, prev.title);
   const have = await listPlanItems(cur.id);
   let count = 0;
   for (const it of await listPlanItems(prev.id)) {

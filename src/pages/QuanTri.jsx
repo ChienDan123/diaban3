@@ -102,10 +102,15 @@ export default function QuanTri() {
     }, 'Đã đổi mật khẩu của bạn.');
   };
 
+  // YÊU CẦU (KPI2): báo lỗi rõ khi không chạy được Kiểm tra hệ thống, không để lỗi trôi mất. KPI2-MARK:47
   const check = async () => {
     setChecking(true);
+    setMessage('');
     try {
       setRows(buildReport(await runSystemCheck()));
+    } catch (e) {
+      setRows(null);
+      setMessage('Không chạy được Kiểm tra hệ thống. Kiểm tra kết nối mạng rồi thử lại.');
     } finally {
       setChecking(false);
     }
