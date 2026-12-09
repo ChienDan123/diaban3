@@ -1,196 +1,121 @@
-// YÊU CẦU (KPI2): lõi chia chỉ tiêu theo ngày làm việc, hàm thuần không phụ thuộc React/Supabase. KPI2-MARK:10
+(file mới, không có đoạn cũ)
+
+THAY BẰNG:
+
+```js
+// YÊU CẦU (KPI2): hàm thuần chia chỉ tiêu theo ngày làm việc, không phụ thuộc React/Supabase. KPI2-MARK:10
 const DAY_MS = 86400000;
 
-function toInt(v) {
-  const n = Math.floor(Number(v));
-  return Number.isFinite(n) && n > 0 ? n : 0;
+export function parseDate(s) {
+  const [y, m, d] = String(s).split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d));
 }
 
-export function parseYmd(s) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
-  if (!m) return null;
-  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
-  if (d.getUTCFullYear() !== +m[1] || d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3]) return null;
-  return d;
+export function fmtDate(dt) {
+  return dt.toISOString().slice(0, 10);
 }
 
-export function formatYmd(d) {
-  return d.toISOString().slice(0, 10);
+// Danh sách ngày làm việc (YYYY-MM-DD) từ start đến end, bỏ ngày nghỉ và các thứ không làm.
+// opts.workWeekdays: mặc định [1,2,3,4,5] (thứ Hai–thứ Sáu); thêm 6 nếu làm thứ Bảy.
+export function listWorkDays(start, end, opts = {}) {
+  const weekdays = opts.workWeekdays || [1, 2, 3, 4, 5];
+  const holidays = new Set(opts.holidays || []);
+  const out = [];
+  if (!start || !end) return out;
+  const last = parseDate(end).getTime();
+  for (let t = parseDate(start).getTime(); t <= last; t += DAY_MS) {
+    const dt = new Date(t);
+    const key = fmtDate(dt);
+    if (weekdays.includes(dt.getUTCDay()) && !holidays.has(key)) out.push(key);
+  }
+  return out;
 }
 
-export function addDays(s, n) {
-  const d = parseYmd(s);
-  return d ? formatYmd(new Date(d.getTime() + n * DAY_MS)) : null;
-}
-
-// Ngày đầu tuần (thứ Hai) của một ngày YYYY-MM-DD
-export function weekStart(s) {
-  const d = parseYmd(s);
-  if (!d) return null;
-  return addDays(s, -((d.getUTCDay() + 6) % 7));
-}
-
-// Chia đều total cho n ngày: base = floor(total/n), phần dư cộng 1 cho các ngày ĐẦU
+// Chia đều total cho n ngày: base = floor(total/n), phần dư cộng 1 cho các ngày ĐẦU.
 export function splitEven(total, n) {
-  const t = toInt(total);
-  const k = toInt(n);
-  if (k === 0) return [];
-  const base = Math.floor(t / k);
-  const extra = t % k;
-  const out = [];
-  for (let i = 0; i < k; i++) out.push(base + (i < extra ? 1 : 0));
-  return out;
+  const days = Math.max(0, Math.floor(Number(n)) || 0);
+  if (days === 0) return [];
+  const t = Math.max(0, Math.floor(Number(total)) || 0);
+  const base = Math.floor(t / days);
+  const extra = t % days;
+  return Array.from({ length: days }, (_, i) => base + (i < extra ? 1 : 0));
 }
 
-// Danh sách ngày làm việc trong [start, end]. opts: { saturday, weekdays, holidays }
-// weekdays (nếu có) ghi đè hoàn toàn: mảng số 0..6 (0 = Chủ nhật).
-export function workdaysBetween(start, end, opts) {
-  const o = opts || {};
-  const s = parseYmd(start);
-  const e = parseYmd(end);
-  if (!s || !e || s.getTime() > e.getTime()) return [];
-  const wd = Array.isArray(o.weekdays) ? o.weekdays : (o.saturday ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5]);
-  const allowed = new Set(wd);
-  const off = new Set(Array.isArray(o.holidays) ? o.holidays : []);
-  const out = [];
-  let cur = s.getTime();
-  let guard = 0;
-  while (cur <= e.getTime() && guard < 3700) {
-    const d = new Date(cur);
-    const ymd = formatYmd(d);
-    if (allowed.has(d.getUTCDay()) && !off.has(ymd)) out.push(ymd);
-    cur += DAY_MS;
-    guard++;
-  }
-  return out;
+// Ngày thứ Hai của tuần chứa dateStr.
+export function weekStartOf(dateStr) {
+  const dt = parseDate(dateStr);
+  const dow = (dt.getUTCDay() + 6) % 7;
+  return fmtDate(new Date(dt.getTime() - dow * DAY_MS));
 }
 
-// Vào: { target, workDays, doneBefore, doneToday, today?, dayEnded? }
-// doneToday = null/undefined nghĩa là "chưa báo cáo hôm nay" (hiện kế hoạch gốc);
-// doneToday = số (kể cả 0) nghĩa là đã báo cáo: các ngày còn lại chia lại từ phần còn lại.
-export function distributeQuota(input) {
-  const inp = input || {};
-  const target = toInt(inp.target);
-  const doneBefore = toInt(inp.doneBefore);
-  const reported = inp.doneToday !== null && inp.doneToday !== undefined;
-  const doneToday = reported ? toInt(inp.doneToday) : 0;
-  const dayEnded = !!inp.dayEnded;
+// input: { target, workDays[], date?, doneBefore, doneToday, reported? }
+//  - workDays: ngày làm việc từ ngày xét đến hạn cuối (đã loại ngày nghỉ).
+//  - date: ngày xét (mặc định ngày đầu của workDays).
+//  - doneBefore: tổng đã làm tới hết ngày hôm trước; doneToday: đã làm hôm nay.
+//  - reported: đã báo cáo/chốt hôm nay (mặc định: doneToday > 0). Nếu true thì hôm nay cố định,
+//    các ngày còn lại chia lại từ phần còn lại; nếu false thì chia đều cho cả hôm nay.
+export function distributeQuota(input = {}) {
+  const target = Math.max(0, Number(input.target) || 0);
+  const doneBefore = Math.max(0, Number(input.doneBefore) || 0);
+  const doneToday = Math.max(0, Number(input.doneToday) || 0);
+  const all = (Array.isArray(input.workDays) ? [...input.workDays] : []).sort();
+  const date = input.date || all[0] || null;
+  const days = date ? all.filter((d) => d >= date) : all;
+  const todayIsWork = !!date && days.length > 0 && days[0] === date;
+  const reported = input.reported === undefined ? doneToday > 0 : !!input.reported;
 
-  const all = [...new Set((Array.isArray(inp.workDays) ? inp.workDays : []).filter((d) => parseYmd(d)))].sort();
-  const today = inp.today && parseYmd(inp.today) ? inp.today : (all[0] || null);
-  const days = today ? all.filter((d) => d >= today) : [];
-  const todayIsWork = days.length > 0 && days[0] === today;
-  const future = todayIsWork ? days.slice(1) : days;
-
-  const remainingStart = target - doneBefore;
-  const rawRemaining = target - doneBefore - doneToday;
-  const remaining = Math.max(0, rawRemaining);
-  const over = Math.max(0, -rawRemaining);
-
-  const todayNeed = todayIsWork ? (splitEven(Math.max(0, remainingStart), days.length)[0] || 0) : 0;
-  const contributed = todayIsWork ? (reported ? doneToday : todayNeed) : doneToday;
-  const futureRemaining = Math.max(0, remainingStart - contributed);
-  const futurePlan = splitEven(futureRemaining, future.length);
-
-  // YÊU CẦU (KPI2): lịch từng ngày {date, qty}; chưa báo cáo hôm nay thì chia đều từ đầu ngày nên tổng đúng chỉ tiêu. KPI2-MARK:10
-  const reportedNew = inp.todayReported === undefined || inp.todayReported === null ? doneToday > 0 : !!inp.todayReported;
-  let schedule = [];
-  if (todayIsWork && reportedNew) {
-    const rest = splitEven(Math.max(0, remainingStart - doneToday), future.length);
-    schedule = [{ date: today, qty: doneToday, isToday: true }, ...future.map((d, i) => ({ date: d, qty: rest[i], isToday: false }))];
-  } else if (todayIsWork) {
-    const whole = splitEven(Math.max(0, remainingStart), days.length);
-    schedule = days.map((d, i) => ({ date: d, qty: whole[i], isToday: i === 0 }));
-  } else {
-    schedule = future.map((d, i) => ({ date: d, qty: futurePlan[i], isToday: false }));
-  }
+  const doneTotal = doneBefore + doneToday;
+  const remaining = target - doneTotal;
+  const over = Math.max(0, -remaining);
+  const workDaysLeft = days.length;
+  const todayNeed = todayIsWork ? splitEven(target - doneBefore, workDaysLeft)[0] : 0;
 
   const rows = [];
-  if (todayIsWork) rows.push({ date: today, planned: todayNeed, done: doneToday, isToday: true, week: weekStart(today) });
-  future.forEach((d, i) => rows.push({ date: d, planned: futurePlan[i], done: 0, isToday: false, week: weekStart(d) }));
+  let futureCount;
+  if (todayIsWork && !reported) {
+    const plan = splitEven(target - doneBefore, workDaysLeft);
+    days.forEach((d, i) => rows.push({ date: d, planned: plan[i], done: i === 0 ? doneToday : 0, isToday: i === 0 }));
+    futureCount = workDaysLeft - 1;
+  } else {
+    const future = todayIsWork ? days.slice(1) : days;
+    const plan = splitEven(remaining, future.length);
+    if (todayIsWork) rows.push({ date: days[0], planned: todayNeed, done: doneToday, isToday: true });
+    future.forEach((d, i) => rows.push({ date: d, planned: plan[i], done: 0, isToday: false }));
+    futureCount = future.length;
+  }
 
-  const wmap = new Map();
-  rows.forEach((r) => {
-    if (!wmap.has(r.week)) wmap.set(r.week, { weekStart: r.week, weekEnd: addDays(r.week, 6), days: 0, planned: 0, done: 0 });
-    const w = wmap.get(r.week);
-    w.days += 1;
-    w.planned += r.planned;
-    w.done += r.done;
-  });
-  const weeks = [...wmap.values()].sort((a, b) => (a.weekStart < b.weekStart ? -1 : 1));
+  const nextDayNeed = rows.find((r) => !r.isToday)?.planned ?? 0;
+  const todayLeft = Math.max(0, todayNeed - doneToday);
+  const todayOver = Math.max(0, doneToday - todayNeed);
+  const dayOpen = todayIsWork && !reported;
 
-  let status = 'on_track';
+  let status;
   let shortfall = 0;
-  if (rawRemaining <= 0) {
+  if (remaining <= 0) {
     status = 'done';
-  } else if (days.length === 0 || (todayIsWork && future.length === 0 && dayEnded)) {
+  } else if (futureCount <= 0 && !dayOpen) {
     status = 'overdue';
     shortfall = remaining;
-  } else if (todayIsWork && reported && doneToday > todayNeed) {
-    status = 'ahead';
-  } else if (todayIsWork && dayEnded && doneToday < todayNeed) {
-    status = 'behind';
+  } else if (todayIsWork && reported) {
+    status = doneToday > todayNeed ? 'ahead' : doneToday < todayNeed ? 'behind' : 'on_track';
+  } else {
+    status = 'on_track';
   }
 
-  const result = {
-    target, doneBefore, doneToday, dayEnded,
-    remainingStart: Math.max(0, remainingStart),
-    remaining, over, shortfall,
-    workDaysLeft: days.length,
-    todayNeed,
-    todayDone: doneToday,
-    todayLeft: Math.max(0, todayNeed - doneToday),
-    nextDayNeed: future.length ? futurePlan[0] : 0,
-    days: rows, weeks, status,
-    schedule, todayReported: reportedNew,
+  const weekMap = new Map();
+  rows.forEach((r) => {
+    const k = weekStartOf(r.date);
+    const w = weekMap.get(k) || { weekStart: k, planned: 0, done: 0, dayCount: 0 };
+    w.planned += r.planned;
+    w.done += r.done;
+    w.dayCount += 1;
+    weekMap.set(k, w);
+  });
+
+  return {
+    target, doneBefore, doneToday, doneTotal,
+    remaining: Math.max(0, remaining), over, shortfall,
+    workDaysLeft, todayNeed, todayDone: doneToday, todayLeft, todayOver, nextDayNeed,
+    days: rows, weeks: [...weekMap.values()], status,
   };
-  result.message = encourage(result);
-  return result;
-}
-
-// Kế hoạch tuần: tuần này làm với N đối tượng thì chỉ tiêu tuần = N, cùng thuật toán.
-// YÊU CẦU (KPI2): kế hoạch tuần nhận thêm count và weekOf (tự lấy ngày làm việc Thứ Hai đến Chủ nhật, bỏ ngày nghỉ). KPI2-MARK:10
-export function distributeWeek(input) {
-  const i = input || {};
-  const target = i.target !== undefined ? i.target : (i.objects !== undefined ? i.objects : i.count);
-  let workDays = i.workDays;
-  if (!Array.isArray(workDays) && i.weekOf) {
-    const ws = weekStart(i.weekOf);
-    workDays = ws ? workdaysBetween(ws, addDays(ws, 6), { saturday: i.saturday, weekdays: i.weekdays, holidays: i.holidays }) : [];
-  }
-  return distributeQuota({ ...i, target, workDays });
-}
-
-// Câu thông báo thân thiện (tiếng Việt, từ ngữ hành chính trung tính)
-export function encourage(r) {
-  if (!r) return '';
-  if (r.status === 'overdue') return 'Đã quá hạn, còn thiếu ' + r.shortfall + '. Hãy ưu tiên hoàn tất phần còn lại.';
-  if (r.status === 'done') return r.over > 0 ? 'Hoàn thành chỉ tiêu, vượt ' + r.over + '. Làm tốt lắm!' : 'Hoàn thành chỉ tiêu. Làm tốt lắm!';
-  if (r.todayNeed > 0 && r.todayDone > r.todayNeed) {
-    return 'Vượt ' + (r.todayDone - r.todayNeed) + (r.nextDayNeed < r.todayNeed ? ', ngày mai nhẹ hơn.' : '.');
-  }
-  if (r.todayNeed > 0 && r.todayDone >= r.todayNeed) return 'Đủ chỉ tiêu hôm nay. Giữ vững nhịp độ!';
-  if (r.todayNeed > 0 && r.dayEnded) return 'Ngày mai cần ' + r.nextDayNeed + ' để bù.';
-  if (r.todayNeed > 0) return 'Hôm nay còn ' + r.todayLeft + ' nữa là đủ chỉ tiêu.';
-  return 'Hôm nay không có chỉ tiêu. Ngày làm việc kế tiếp cần ' + r.nextDayNeed + '.';
-}
-
-// YÊU CẦU (KPI2): tên gọi khác của workdaysBetween và weekStart cho nơi đang gọi; buildMessage dựa trên todayReported. KPI2-MARK:10
-export function listWorkDays(start, end, opts) {
-  return workdaysBetween(start, end, opts);
-}
-
-export function weekStartOf(s) {
-  return weekStart(s);
-}
-
-export function buildMessage(r) {
-  if (!r) return '';
-  if (r.status === 'overdue') return 'Đã quá hạn, còn thiếu ' + r.shortfall + '. Hãy ưu tiên hoàn tất phần còn lại.';
-  if (r.status === 'done') return r.over > 0 ? 'Đã hoàn thành chỉ tiêu, vượt ' + r.over + '. Làm tốt lắm!' : 'Đã hoàn thành chỉ tiêu. Làm tốt lắm!';
-  if (!(r.todayNeed > 0)) return 'Hôm nay không có chỉ tiêu. Ngày làm việc kế tiếp cần ' + r.nextDayNeed + '.';
-  if (!r.todayReported) return 'Hôm nay cần ' + r.todayNeed + '.';
-  if (r.todayDone > r.todayNeed) return 'Vượt ' + (r.todayDone - r.todayNeed) + ', ngày mai nhẹ hơn.';
-  if (r.todayDone === r.todayNeed) return 'Đủ chỉ tiêu hôm nay. Giữ vững nhịp độ!';
-  return 'Ngày mai cần ' + r.nextDayNeed + ' để bù.';
 }

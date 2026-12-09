@@ -1,176 +1,88 @@
-// YÊU CẦU (KPI2): lõi Kiểm tra hệ thống. Nhận client Supabase và biến môi trường từ bên ngoài, không import gì. KPI2-MARK:40
-// Mỗi mục: { name, ok, hint, fix, step, level }. step là mã bước trong docs/HUONG-DAN-KPI2.md.
+(file mới, không có đoạn cũ)
 
-export const EDGE_FUNCTIONS = ['bootstrap-admin', 'change-username', 'admin-manage-user'];
-export const ANON_TABLES = ['profiles', 'tasks', 'plans', 'plan_items', 'progress_logs'];
+THAY BẰNG:
 
-// Che email, token, khóa trước khi xuất văn bản.
-export function scrub(text) {
-  return String(text == null ? '' : text)
-    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[đã ẩn]')
-    .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[đã ẩn]')
-    .replace(/sb_(publishable|secret)_[A-Za-z0-9_-]+/g, '[đã ẩn]');
+```js
+// YÊU CẦU (KPI2): lõi nút "Kiểm tra hệ thống" (nhận client Supabase qua tham số, không import cấu hình cũ). KPI2-MARK:40
+const REQUIRED_ENV = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY'];
+const FUNCTIONS = ['bootstrap-admin', 'change-username', 'admin-manage-user'];
+
+const mk = (id, name, ok, hint, extra = {}) => ({ id, name, ok, hint: hint || '', fix: null, doc: null, ...extra });
+
+async function safe(fn, onFail) {
+  try { return await fn(); } catch (e) { return onFail(e); }
 }
 
-export function summarize(results) {
-  const list = Array.isArray(results) ? results : [];
-  const failed = list.filter((r) => !r.ok).length;
-  return {
-    total: list.length,
-    failed,
-    text: failed === 0 ? 'Hệ thống sẵn sàng' : 'Còn ' + failed + ' mục cần làm'
-  };
-}
-
-// Văn bản để gửi nhờ hỗ trợ: không gồm lệnh sửa, đã che email/khóa.
-export function toPlainText(results, nowIso) {
-  const list = Array.isArray(results) ? results : [];
-  const lines = ['KẾT QUẢ KIỂM TRA HỆ THỐNG', 'Thời điểm: ' + (nowIso || new Date().toISOString())];
-  list.forEach((r) => {
-    lines.push((r.ok ? '✓ ' : '✗ ') + scrub(r.name) + (r.hint ? ': ' + scrub(r.hint) : ''));
-  });
-  lines.push(summarize(list).text);
-  return lines.join('\n');
-}
-
-async function fetchWithTimeout(url, options, ms) {
-  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timer = ctrl ? setTimeout(() => ctrl.abort(), ms || 8000) : null;
-  try {
-    return await fetch(url, Object.assign({}, options, ctrl ? { signal: ctrl.signal } : {}));
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-}
-
-function stripUrl(u) {
-  return String(u || '').replace(/index\.html$/, '').replace(/[#?].*$/, '').replace(/\/+$/, '');
-}
-
-// params: { supabase, env, location }  (env = import.meta.env, location = window.location)
-export async function runHealthCheck(params) {
-  const p = params || {};
-  const env = p.env || {};
-  const supabase = p.supabase;
-  const loc = p.location || {};
+// env: truyền import.meta.env; origin: window.location.origin; trả về mảng {id,name,ok,hint,fix,doc}
+export async function runHealthChecks(supabase, { env = {}, origin = '' } = {}) {
   const out = [];
-  const add = (name, ok, hint, fix, step, level) =>
-    out.push({ name, ok: !!ok, hint: hint || '', fix: fix || null, step: step || null, level: level || 'error' });
+  const missing = REQUIRED_ENV.filter((k) => !env[k]);
+  out.push(mk('env', 'Có đủ VITE_SUPABASE_URL và VITE_SUPABASE_ANON_KEY', missing.length === 0,
+    missing.length ? 'Thiếu: ' + missing.join(', ') + '. Thêm vào file .env và vào biến môi trường nơi triển khai.' : '',
+    { fix: 'VITE_SUPABASE_URL=https://<mã-dự-án>.supabase.co\nVITE_SUPABASE_ANON_KEY=<khóa anon>', doc: '#buoc-1' }));
 
-  // 1. Biến môi trường
-  const url = String(env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
-  const key = String(env.VITE_SUPABASE_ANON_KEY || '');
-  const missingEnv = [];
-  if (!url) missingEnv.push('VITE_SUPABASE_URL');
-  if (!key) missingEnv.push('VITE_SUPABASE_ANON_KEY');
-  add(
-    'Có đủ VITE_SUPABASE_URL và VITE_SUPABASE_ANON_KEY',
-    missingEnv.length === 0,
-    missingEnv.length ? 'Thiếu: ' + missingEnv.join(', ') + '. Đặt trong file .env (chạy máy) hoặc Secrets của nơi đưa web lên mạng.' : 'Đã cấu hình',
-    missingEnv.length ? 'VITE_SUPABASE_URL=...\nVITE_SUPABASE_ANON_KEY=...' : null,
-    'cau-hinh-env'
-  );
-  if (missingEnv.length) return out;
-
-  // 2 và 3. Kết nối, xác nhận email
-  let settings = null;
-  try {
-    const res = await fetchWithTimeout(url + '/auth/v1/settings', { headers: { apikey: key } }, 8000);
-    if (res.ok) settings = await res.json();
-    add('Kết nối tới Supabase', res.ok, res.ok ? 'Kết nối được' : 'Máy chủ trả về mã ' + res.status + '. Kiểm tra lại địa chỉ dự án.', null, 'cau-hinh-env');
-  } catch (e) {
-    add('Kết nối tới Supabase', false, 'Không kết nối được. Kiểm tra mạng và VITE_SUPABASE_URL.', null, 'cau-hinh-env');
-  }
-  if (settings && typeof settings.mailer_autoconfirm === 'boolean') {
-    add(
-      'Đã tắt xác nhận email',
-      settings.mailer_autoconfirm === true,
-      settings.mailer_autoconfirm ? 'Đã tắt' : 'Đang bật xác nhận email: tài khoản tên đăng nhập sẽ không đăng nhập được.',
-      null,
-      'tat-xac-nhan-email'
-    );
+  if (!missing.length) {
+    out.push(await safe(async () => {
+      const res = await fetch(env.VITE_SUPABASE_URL.replace(/\/$/, '') + '/auth/v1/health', { headers: { apikey: env.VITE_SUPABASE_ANON_KEY } });
+      return mk('connect', 'Kết nối được tới Supabase', res.ok, res.ok ? '' : 'Máy chủ trả lỗi. Kiểm tra địa chỉ dự án và dự án có đang bị tạm dừng không.', { doc: '#buoc-1' });
+    }, () => mk('connect', 'Kết nối được tới Supabase', false, 'Không kết nối được. Kiểm tra mạng và VITE_SUPABASE_URL.', { doc: '#buoc-1' })));
   }
 
-  // 4. Các mục từ cơ sở dữ liệu
-  if (supabase && supabase.rpc) {
-    try {
-      const res = await supabase.rpc('kpi_health_check');
-      if (res.error) {
-        add(
-          'Hàm kpi_health_check() chạy được',
-          false,
-          'Chưa gọi được: chạy migration 002_auth_plans.sql, hoặc tài khoản hiện tại không phải admin.',
-          'Chạy file supabase/migrations/002_auth_plans.sql trong SQL Editor',
-          'chay-migration'
-        );
-      } else if (Array.isArray(res.data)) {
-        res.data.forEach((it) => add(it.name, it.ok, it.hint, it.fix, it.step, 'error'));
-      }
-    } catch (e) {
-      add('Hàm kpi_health_check() chạy được', false, 'Có lỗi khi gọi hàm kiểm tra.', null, 'chay-migration');
-    }
+  const rpc = await safe(() => supabase.rpc('kpi_health_check'), () => ({ error: true }));
+  if (rpc.error || !Array.isArray(rpc.data)) {
+    out.push(mk('rpc', 'Hàm kiểm tra cơ sở dữ liệu kpi_health_check', false,
+      'Chưa có hàm này hoặc tài khoản hiện tại không phải admin. Chạy migration 002.',
+      { fix: 'Dán nội dung supabase/migrations/002_auth_plans.sql vào SQL Editor rồi chạy.', doc: '#buoc-2' }));
+  } else {
+    rpc.data.forEach((d, i) => out.push(mk('db' + i, String(d.name), !!d.ok, d.hint, { fix: d.fix || null, doc: '#buoc-2' })));
   }
 
-  // 5. Truy vấn ẩn danh thật bằng REST, không kèm phiên đăng nhập
-  const exposed = [];
-  for (const t of ANON_TABLES) {
-    try {
-      const res = await fetchWithTimeout(
-        url + '/rest/v1/' + t + '?select=*&limit=1',
-        { headers: { apikey: key, Authorization: 'Bearer ' + key } },
-        8000
-      );
-      let rows = null;
-      try { rows = await res.json(); } catch (e) { rows = null; }
-      const blocked = res.status === 401 || res.status === 403 || res.status === 404 ||
-        (res.ok && Array.isArray(rows) && rows.length === 0);
-      if (!blocked) exposed.push(t);
-    } catch (e) {
-      /* lỗi mạng đã được báo ở mục kết nối */
-    }
-  }
-  add(
-    'Truy vấn ẩn danh thực tế bị chặn',
-    exposed.length === 0,
-    exposed.length ? 'Người chưa đăng nhập đọc được: ' + exposed.join(', ') : 'Người chưa đăng nhập không đọc được dữ liệu',
-    exposed.length ? exposed.map((t) => 'alter table public.' + t + ' enable row level security;').join(' ') : null,
-    'chay-migration'
-  );
-
-  // 6. Edge Function (chế độ ping)
-  for (const fn of EDGE_FUNCTIONS) {
-    let ok = false;
-    try {
-      const res = supabase && supabase.functions ? await supabase.functions.invoke(fn, { body: { ping: true } }) : null;
-      ok = !!(res && !res.error && res.data && res.data.ok);
-    } catch (e) {
-      ok = false;
-    }
-    add(
-      'Edge Function ' + fn + ' có phản hồi',
-      ok,
-      ok ? 'Có phản hồi' : 'Chưa phản hồi: chưa triển khai hoặc đang lỗi.',
-      ok ? null : 'supabase functions deploy ' + fn,
-      'deploy-ham'
-    );
+  for (const fn of FUNCTIONS) {
+    out.push(await safe(async () => {
+      const { data, error } = await supabase.functions.invoke(fn, { body: { ping: true } });
+      const ok = !error && !!data && data.ok === true;
+      return mk('fn-' + fn, 'Edge Function ' + fn + ' phản hồi', ok, ok ? '' : 'Chưa triển khai hoặc đang lỗi.',
+        { fix: 'supabase functions deploy ' + fn, doc: '#buoc-5' });
+    }, () => mk('fn-' + fn, 'Edge Function ' + fn + ' phản hồi', false, 'Chưa triển khai hoặc đang lỗi.',
+      { fix: 'supabase functions deploy ' + fn, doc: '#buoc-5' })));
   }
 
-  // 7. Địa chỉ trang đang chạy so với VITE_SITE_URL (giao diện không đọc được cấu hình của Supabase)
-  const current = stripUrl((loc.origin || '') + (loc.pathname || ''));
-  const expected = stripUrl(env.VITE_SITE_URL || '');
-  const same = !!expected && expected === current;
-  add(
-    'Site URL khớp địa chỉ trang đang chạy',
-    same,
-    same
-      ? 'Khớp: nhớ nhập đúng giá trị này ở Authentication, URL Configuration'
-      : expected
-        ? 'VITE_SITE_URL không khớp địa chỉ đang chạy (' + current + ').'
-        : 'Chưa đặt VITE_SITE_URL. Đặt bằng địa chỉ trang đang chạy (' + current + ') và nhập cùng giá trị ở Authentication, URL Configuration.',
-    'VITE_SITE_URL=' + current,
-    'url-dang-nhap',
-    'warn'
-  );
+  out.push(await safe(async () => {
+    const { data, error } = await supabase.from('profiles').select('must_change_password').eq('username', 'admin').maybeSingle();
+    if (error || !data) return mk('admin-pw', 'Admin đã đổi mật khẩu khởi tạo', false, 'Không đọc được hồ sơ admin. Gọi bootstrap-admin nếu chưa tạo.', { doc: '#buoc-6' });
+    return mk('admin-pw', 'Admin đã đổi mật khẩu khởi tạo', !data.must_change_password, data.must_change_password ? 'Admin chưa đổi mật khẩu khởi tạo. Đăng nhập admin và đổi ngay.' : '', { doc: '#buoc-6' });
+  }, () => mk('admin-pw', 'Admin đã đổi mật khẩu khởi tạo', false, 'Không kiểm tra được.', { doc: '#buoc-6' })));
 
+  const norm = (u) => String(u || '').split('#')[0].replace(/\/+$/, '');
+  const expected = norm(env.VITE_SITE_URL);
+  if (!expected) {
+    out.push(mk('site-url', 'Site URL / Redirect URL khớp địa chỉ trang đang chạy', false,
+      'Chưa khai báo VITE_SITE_URL nên không đối chiếu tự động được. Hãy tự kiểm tra Authentication > URL Configuration có chứa ' + origin,
+      { fix: 'VITE_SITE_URL=' + origin, doc: '#buoc-3' }));
+  } else {
+    const ok = expected === norm(origin);
+    out.push(mk('site-url', 'Site URL / Redirect URL khớp địa chỉ trang đang chạy', ok, ok ? '' : 'VITE_SITE_URL khác địa chỉ đang chạy (' + origin + ').', { fix: 'VITE_SITE_URL=' + origin, doc: '#buoc-3' }));
+  }
   return out;
+}
+
+// YÊU CẦU (KPI2): syscheck.js nhập scrub từ file này, trước đây không có export nên nạp bị lỗi. KPI2-MARK:48
+export const scrub = (text) => sanitizeText(text);
+
+export function countTodo(results) {
+  return results.filter((r) => !r.ok).length;
+}
+
+// Loại email, mã JWT và địa chỉ dự án khỏi văn bản xuất ra.
+export function sanitizeText(text) {
+  return String(text)
+    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[đã ẩn]')
+    .replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[đã ẩn]')
+    .replace(/https?:\/\/[^\s]*supabase\.co[^\s]*/gi, '[địa chỉ dự án]');
+}
+
+export function formatReport(results) {
+  const lines = ['KẾT QUẢ KIỂM TRA HỆ THỐNG', 'Còn ' + countTodo(results) + ' mục cần làm', ''];
+  results.forEach((r) => lines.push((r.ok ? '✓ ' : '✗ ') + r.name + (r.ok || !r.hint ? '' : ' — ' + r.hint)));
+  return sanitizeText(lines.join('\n'));
 }
