@@ -1,138 +1,79 @@
-(trống, file mới)
+// YÊU CẦU (KPI2): test lõi chia chỉ tiêu, dữ liệu GIẢ. KPI2-MARK:11
+// Chạy từ thư mục gốc dự án: node tests/planner.test.js (chạy được dù package.json là CommonJS hay ESM)
+(async () => {
+  const fs = typeof require === 'function' ? require('fs') : await import('node:fs');
+  const path = typeof require === 'function' ? require('path') : await import('node:path');
+  const src = fs.readFileSync(path.resolve('src/lib/planner.js'), 'utf8').replace(/^export\s+/gm, '');
+  const P = new Function(src + '\nreturn { distributeQuota, distributeWeek, splitEven, workdaysBetween, weekStart, addDays, encourage };')();
 
-THAY BẰNG:
+  let fail = 0;
+  const eq = (name, got, want) => {
+    const ok = JSON.stringify(got) === JSON.stringify(want);
+    if (!ok) { fail++; console.log('FAIL ' + name + '\n  got:  ' + JSON.stringify(got) + '\n  want: ' + JSON.stringify(want)); }
+  };
+  const planned = (r) => r.days.map((d) => d.planned);
+  const rep = (n, v) => Array(n).fill(v);
 
-```js
-// YÊU CẦU (KPI2): kiểm tra lõi chia chỉ tiêu bằng dữ liệu giả. KPI2-MARK:11
-import assert from 'node:assert/strict';
-import { splitEvenly, listWorkDays, distributeQuota, distributeWeek, encouragement } from '../src/lib/planner.js';
+  // Ngày làm việc: tháng giả 2025-09 có 22 ngày (T2-T6)
+  const m = P.workdaysBetween('2025-09-01', '2025-09-30');
+  eq('22 ngày làm việc', m.length, 22);
+  eq('bỏ thứ Bảy/Chủ nhật', m.some((d) => ['2025-09-06', '2025-09-07', '2025-09-13'].includes(d)), false);
+  eq('ngày nghỉ bị bỏ', P.workdaysBetween('2025-09-01', '2025-09-30', { holidays: ['2025-09-02'] }).length, 21);
+  eq('bật thứ Bảy', P.workdaysBetween('2025-09-01', '2025-09-30', { saturday: true }).length, 26);
+  eq('ghi đè theo việc', P.workdaysBetween('2025-09-01', '2025-09-07', { weekdays: [1, 3] }), ['2025-09-01', '2025-09-03']);
+  eq('khoảng ngược', P.workdaysBetween('2025-09-10', '2025-09-01'), []);
+  eq('đầu tuần', [P.weekStart('2025-09-03'), P.weekStart('2025-09-07')], ['2025-09-01', '2025-09-01']);
 
-let passed = 0;
-function test(name, fn) {
-  try {
-    fn();
-    passed++;
-    console.log('ok - ' + name);
-  } catch (e) {
-    console.error('FAIL - ' + name);
-    console.error(e.message);
-    process.exitCode = 1;
-  }
-}
-const count = (arr, v) => arr.filter((x) => x === v).length;
-const MONTH = listWorkDays('2026-03-01', '2026-03-31');
-const base = { workDays: MONTH, today: MONTH[0], doneBefore: 0 };
+  // Chỉ tiêu 100 / 22 ngày, chưa báo cáo: 12 ngày đầu 5, 10 ngày sau 4
+  let r = P.distributeQuota({ target: 100, workDays: m, doneBefore: 0 });
+  eq('100/22', planned(r), [...rep(12, 5), ...rep(10, 4)]);
+  eq('100/22 hôm nay', [r.todayNeed, r.workDaysLeft, r.remaining], [5, 22, 100]);
 
-test('tháng 3/2026 có 22 ngày làm việc', () => {
-  assert.equal(MONTH.length, 22);
-});
+  // Hôm nay làm 1: còn 99 chia 21 ngày: 15 ngày 5, 6 ngày 4
+  r = P.distributeQuota({ target: 100, workDays: m, doneBefore: 0, doneToday: 1 });
+  eq('còn 99', [r.remaining, r.todayNeed, r.todayLeft], [99, 5, 4]);
+  eq('99/21', planned(r).slice(1), [...rep(15, 5), ...rep(6, 4)]);
 
-test('chỉ tiêu 100 trên 22 ngày: 12 ngày đầu 5, 10 ngày sau 4', () => {
-  const r = distributeQuota({ ...base, target: 100, todayDone: 0 });
-  const q = r.days.map((d) => d.qty);
-  assert.equal(q.length, 22);
-  assert.equal(count(q.slice(0, 12), 5), 12);
-  assert.equal(count(q.slice(12), 4), 10);
-  assert.equal(q.reduce((a, b) => a + b, 0), 100);
-  assert.equal(r.todayNeed, 5);
-  assert.equal(r.workDaysLeft, 22);
-  assert.equal(r.status, 'on_track');
-  assert.equal(r.weeks.length, 5);
-});
+  // Hôm nay làm 10: còn 90 chia 21 ngày: 6 ngày 5, 15 ngày 4
+  r = P.distributeQuota({ target: 100, workDays: m, doneBefore: 0, doneToday: 10 });
+  eq('90/21', planned(r).slice(1), [...rep(6, 5), ...rep(15, 4)]);
+  eq('ahead', [r.status, r.remaining, r.over], ['ahead', 90, 0]);
+  eq('tổng bảng = còn lại', planned(r).slice(1).reduce((a, b) => a + b, 0), 90);
 
-test('hôm nay làm 1: còn 99 chia 21 ngày, 15 ngày đầu 5, 6 ngày sau 4', () => {
-  const r = distributeQuota({ ...base, target: 100, todayDone: 1 });
-  const f = r.days.filter((d) => !d.isToday).map((d) => d.qty);
-  assert.equal(r.remaining, 99);
-  assert.equal(f.length, 21);
-  assert.equal(count(f.slice(0, 15), 5), 15);
-  assert.equal(count(f.slice(15), 4), 6);
-  assert.equal(r.todayNeed, 5);
-  assert.equal(r.todayRemaining, 4);
-});
+  // Tuần 5 đối tượng, 5 ngày, ngày 1 làm 0: còn 5 chia 4 ngày: 2,1,1,1
+  const wk = P.workdaysBetween('2025-09-01', '2025-09-05');
+  r = P.distributeWeek({ objects: 5, workDays: wk, doneBefore: 0, doneToday: 0 });
+  eq('tuần 5 đối tượng', planned(r).slice(1), [2, 1, 1, 1]);
+  eq('tuần gộp', [r.weeks.length, r.weeks[0].weekStart], [1, '2025-09-01']);
 
-test('hôm nay làm 10: còn 90 chia 21 ngày, 6 ngày đầu 5, 15 ngày sau 4', () => {
-  const r = distributeQuota({ ...base, target: 100, todayDone: 10 });
-  const f = r.days.filter((d) => !d.isToday).map((d) => d.qty);
-  assert.equal(r.remaining, 90);
-  assert.equal(count(f.slice(0, 6), 5), 6);
-  assert.equal(count(f.slice(6), 4), 15);
-  assert.equal(r.status, 'ahead');
-  assert.equal(r.todayExtra, 5);
-  assert.ok(encouragement(r).includes('Vượt 5'));
-});
+  // Qua hạn còn thiếu
+  r = P.distributeQuota({ target: 10, workDays: [], doneBefore: 6 });
+  eq('overdue hết ngày', [r.status, r.shortfall], ['overdue', 4]);
+  r = P.distributeQuota({ target: 10, workDays: ['2025-09-30'], doneBefore: 9, doneToday: 0, dayEnded: true });
+  eq('overdue ngày cuối', [r.status, r.shortfall], ['overdue', 1]);
 
-test('kế hoạch tuần 5 đối tượng, ngày 1 làm 0 (đã chốt): còn 5 chia 4 ngày, ngày đầu 2, còn lại 1', () => {
-  const r = distributeWeek({ count: 5, today: '2026-03-02', doneBefore: 0, todayDone: 0, dayClosed: true });
-  assert.equal(r.days.length, 5);
-  assert.equal(r.todayNeed, 1);
-  assert.deepEqual(r.days.filter((d) => !d.isToday).map((d) => d.qty), [2, 1, 1, 1]);
-  assert.equal(r.status, 'behind');
-});
+  // Vượt chỉ tiêu
+  r = P.distributeQuota({ target: 100, workDays: m, doneBefore: 100 });
+  eq('done sẵn', [r.status, r.remaining, r.todayNeed], ['done', 0, 0]);
+  r = P.distributeQuota({ target: 100, workDays: m, doneBefore: 90, doneToday: 30 });
+  eq('vượt', [r.status, r.over], ['done', 20]);
 
-test('thiếu mà hết hạn thì overdue và ghi số còn thiếu', () => {
-  const a = distributeQuota({ target: 10, workDays: [], today: '2026-03-06', doneBefore: 4, todayDone: 0 });
-  assert.equal(a.status, 'overdue');
-  assert.equal(a.missing, 6);
-  const b = distributeQuota({ target: 10, workDays: ['2026-03-06'], today: '2026-03-06', doneBefore: 4, todayDone: 3, dayClosed: true });
-  assert.equal(b.status, 'overdue');
-  assert.equal(b.missing, 3);
-  const c = distributeQuota({ target: 10, workDays: ['2026-03-06'], today: '2026-03-06', doneBefore: 4, todayDone: 3 });
-  assert.notEqual(c.status, 'overdue');
-});
+  // Chia cho 0 ngày không lỗi
+  r = P.distributeQuota({ target: 5, workDays: [], doneBefore: 0 });
+  eq('0 ngày', [r.status, r.workDaysLeft, r.days, r.weeks, Number.isNaN(r.todayNeed)], ['overdue', 0, [], [], false]);
+  eq('rỗng', P.distributeQuota().status, 'done');
+  eq('splitEven 0', P.splitEven(7, 0), []);
 
-test('ngày nghỉ, thứ Bảy, Chủ nhật được bỏ qua', () => {
-  assert.deepEqual(
-    listWorkDays('2026-03-02', '2026-03-08', { holidays: ['2026-03-04'] }),
-    ['2026-03-02', '2026-03-03', '2026-03-05', '2026-03-06']
-  );
-  assert.deepEqual(
-    listWorkDays('2026-03-02', '2026-03-08', { weekdays: [1, 2, 3, 4, 5, 6], holidays: ['2026-03-04'] }),
-    ['2026-03-02', '2026-03-03', '2026-03-05', '2026-03-06', '2026-03-07']
-  );
-  for (const d of MONTH) {
-    const wd = new Date(d + 'T00:00:00Z').getUTCDay();
-    assert.ok(wd !== 0 && wd !== 6);
-  }
-});
+  // Hôm nay là ngày nghỉ: không có chỉ tiêu hôm nay, tổng vẫn đủ
+  const sat = P.workdaysBetween('2025-09-08', '2025-09-12');
+  r = P.distributeQuota({ target: 5, workDays: sat, doneBefore: 0, today: '2025-09-06' });
+  eq('hôm nay nghỉ', [r.todayNeed, planned(r)], [0, [1, 1, 1, 1, 1]]);
 
-test('vượt chỉ tiêu thì done', () => {
-  const r = distributeQuota({ target: 10, workDays: MONTH, today: MONTH[0], doneBefore: 8, todayDone: 5 });
-  assert.equal(r.status, 'done');
-  assert.equal(r.remaining, 0);
-  assert.equal(r.over, 3);
-  assert.ok(r.days.every((d) => d.qty === 0));
-});
+  // Thông báo
+  r = P.distributeQuota({ target: 100, workDays: m, doneBefore: 0, doneToday: 8 });
+  eq('thông báo vượt', r.message.startsWith('Vượt 3'), true);
+  r = P.distributeQuota({ target: 100, workDays: m, doneBefore: 0, doneToday: 1, dayEnded: true });
+  eq('thông báo hụt', [r.status, r.message], ['behind', 'Ngày mai cần 5 để bù.']);
 
-test('chia cho 0 ngày và dữ liệu rỗng không lỗi', () => {
-  assert.deepEqual(splitEvenly(5, 0), []);
-  assert.deepEqual(splitEvenly(7, 3), [3, 2, 2]);
-  assert.doesNotThrow(() => distributeQuota());
-  const r = distributeQuota({ target: 5, workDays: [], doneBefore: 0, todayDone: 0 });
-  assert.equal(r.status, 'overdue');
-  assert.equal(r.missing, 5);
-  assert.equal(r.days.length, 0);
-});
-
-test('hụt chỉ tiêu: ngày mai cần bù', () => {
-  const r = distributeQuota({ ...base, target: 100, todayDone: 0, dayClosed: true });
-  const f = r.days.filter((d) => !d.isToday).map((d) => d.qty);
-  assert.equal(f.length, 21);
-  assert.equal(count(f.slice(0, 16), 5), 16);
-  assert.equal(count(f.slice(16), 4), 5);
-  assert.equal(r.tomorrowNeed, 5);
-  assert.equal(r.status, 'behind');
-  assert.ok(encouragement(r).includes('Ngày mai cần 5 để bù'));
-});
-
-test('xét giữa tháng và hôm nay là ngày nghỉ', () => {
-  const mid = distributeQuota({ target: 32, workDays: MONTH, today: '2026-03-10', doneBefore: 0, todayDone: 0 });
-  assert.equal(mid.workDaysLeft, 16);
-  assert.equal(mid.todayNeed, 2);
-  const sat = distributeQuota({ target: 17, workDays: MONTH, today: '2026-03-07', doneBefore: 0, todayDone: 0 });
-  assert.equal(sat.workDaysLeft, 17);
-  assert.equal(sat.todayNeed, 0);
-  assert.ok(sat.days.every((d) => !d.isToday));
-});
-
-console.log(process.exitCode ? 'FAIL' : 'PASS (' + passed + ' kiểm tra)');
+  if (fail) { console.log('FAIL: ' + fail + ' lỗi'); process.exitCode = 1; } else { console.log('PASS'); }
+})();

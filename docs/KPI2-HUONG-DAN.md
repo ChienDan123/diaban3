@@ -1,45 +1,59 @@
-(trống, file mới)
+<!-- YÊU CẦU (KPI2): hướng dẫn cài đặt đăng nhập, Edge Function và kiểm tra hệ thống. KPI2-MARK:70 -->
+# Hướng dẫn cài đặt (KPI2)
 
-THAY BẰNG:
+Không ghi mật khẩu khởi tạo vào bất kỳ tệp nào trong dự án. Khóa service_role chỉ nằm trong Edge Function, không đưa vào mã giao diện.
 
-```md
-<!-- YÊU CẦU (KPI2): hướng dẫn cài đặt đăng nhập, Edge Function, kiểm tra hệ thống. KPI2-MARK:70 -->
-# Hướng dẫn cài đặt KPI2
+<a id="buoc-env"></a>
+## Bước 1. Biến môi trường
 
-Không ghi mật khẩu thật vào file nào trong dự án hoặc đẩy lên GitHub.
+Tạo tệp `.env.local` (không đẩy lên GitHub):
 
-## Bước 1: Chạy migration
-Mở Supabase, vào SQL Editor, dán toàn bộ `supabase/migrations/002_auth_plans.sql` rồi chạy. Chạy lại nhiều lần không sao.
+    VITE_SUPABASE_URL=https://<ma-du-an>.supabase.co
+    VITE_SUPABASE_ANON_KEY=<khóa anon>
 
-## Bước 2: Tắt xác nhận email
-Vào Authentication, Providers, Email, tắt "Confirm email". Bắt buộc, vì email đăng nhập là email giả dạng `<tên>@kpi.local`.
+Lấy ở Supabase > Project Settings > API. Khi triển khai lên máy chủ web, thêm hai biến này vào phần Environment Variables rồi xây dựng lại.
 
-## Bước 3: Đặt Secret cho mật khẩu khởi tạo
-Vào Edge Functions, Secrets, thêm Secret tên `ADMIN_BOOTSTRAP_PASSWORD`. Giá trị là mật khẩu khởi tạo bạn tự chọn và tự gõ tại đây. Chỉ nhập trong trang Secrets, không dán vào file mã nguồn.
+<a id="buoc-migration"></a>
+## Bước 2. Chạy migration
 
-## Bước 4: Triển khai các Edge Function
-Trong thư mục dự án, đã đăng nhập Supabase CLI và liên kết dự án, chạy lần lượt:
+Mở Supabase > SQL Editor, dán toàn bộ `supabase/migrations/002_auth_plans.sql` và chạy. Có thể chạy lại nhiều lần.
+
+<a id="buoc-email"></a>
+## Bước 3. Tắt xác nhận email
+
+Email của tài khoản là email giả nên không thể nhận thư. Vào Supabase > Authentication > Providers > Email, tắt "Confirm email", rồi lưu.
+
+<a id="buoc-secret"></a>
+## Bước 4. Đặt Secret mật khẩu khởi tạo admin
+
+Tự chọn mật khẩu khởi tạo (tối thiểu 8 ký tự, có chữ hoa, chữ thường, số, ký tự đặc biệt) và đặt vào Secret, không ghi vào tệp:
+
+    supabase login
+    supabase link --project-ref <ma-du-an>
+    supabase secrets set ADMIN_BOOTSTRAP_PASSWORD=<mật-khẩu-khởi-tạo>
+
+Hoặc đặt trong Supabase > Edge Functions > Secrets.
+
+<a id="buoc-edge"></a>
+## Bước 5. Triển khai Edge Function
 
     supabase functions deploy bootstrap-admin
     supabase functions deploy change-username
     supabase functions deploy admin-manage-user
 
-## Bước 5: Tạo tài khoản admin
-Gọi hàm một lần (thay `<PROJECT_REF>` và `<ANON_KEY>` bằng giá trị trong Project Settings, API):
+<a id="buoc-bootstrap"></a>
+## Bước 6. Tạo tài khoản admin (chỉ chạy được một lần)
 
-    curl.exe -X POST "https://<PROJECT_REF>.supabase.co/functions/v1/bootstrap-admin" -H "Authorization: Bearer <ANON_KEY>" -H "Content-Type: application/json" -d "{}"
+    curl -X POST https://<ma-du-an>.supabase.co/functions/v1/bootstrap-admin -H "Authorization: Bearer <khóa anon>" -H "Content-Type: application/json" -d "{}"
 
-Kết quả `{"ok":true}` là xong. Gọi lần hai sẽ bị từ chối (`already_bootstrapped`). Sau đó có thể xóa Secret `ADMIN_BOOTSTRAP_PASSWORD`.
+Hoặc dùng nút Test của hàm trong Supabase > Edge Functions. Kết quả đúng có `"ok":true`. Đăng nhập với tên "admin" và mật khẩu đã đặt ở Bước 4; hệ thống sẽ bắt đổi mật khẩu ngay lần đầu.
 
-## Bước 6: Đăng nhập lần đầu
-Đăng nhập tên `admin` với mật khẩu khởi tạo của bạn, đổi mật khẩu ngay khi được yêu cầu.
+<a id="buoc-url"></a>
+## Bước 7. Site URL và Redirect URL
 
-## Bước 7: Site URL và Redirect URL
-Vào Authentication, URL Configuration. Site URL và Redirect URLs phải khớp địa chỉ trang web đang chạy (ví dụ địa chỉ GitHub Pages của bạn).
+Supabase > Authentication > URL Configuration: đặt Site URL bằng địa chỉ trang web đang chạy và thêm địa chỉ đó vào Redirect URLs.
 
-## Bước 8: Kiểm tra hệ thống
-Đăng nhập admin, vào Quản trị, bấm "Kiểm tra hệ thống". Mục nào ✗ thì bấm "Sao chép lệnh sửa", chạy trong SQL Editor, rồi kiểm tra lại.
-Có thể chạy thêm `supabase/tests/002_anon_block.sql` trong SQL Editor, kỳ vọng toàn dòng PASS.
+<a id="buoc-kiemtra"></a>
+## Bước 8. Kiểm tra bằng nút "Kiểm tra hệ thống"
 
-## Đăng nhập Google (tùy chọn)
-Mặc định ẩn. Chỉ bật bằng cờ cấu hình khi bạn đã cấu hình nhà cung cấp Google trong Supabase.
+Đăng nhập admin, vào trang Quản trị, bấm "Kiểm tra hệ thống". Mục nào ✗ có nút "Sao chép lệnh sửa". Dùng nút xuất báo cáo để gửi nhờ hỗ trợ (báo cáo không chứa khóa, mật khẩu, email).
