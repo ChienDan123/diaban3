@@ -17,10 +17,13 @@ test('common.ts sạch chữ thừa', () => {
 test('Edge Function dùng is_admin và ghi đủ email', () => {
   for (const name of ['bootstrap-admin', 'admin-manage-user']) {
     assert.doesNotMatch(fn(name), /\.eq\("role", "admin"\)|role === "admin"|role: "admin"/, name);
-    assert.match(fn(name), /profileRow\(/, name);
+    // YÊU CẦU (KPI2): khớp thiết kế đã xác nhận: cờ is_admin, email app.invalid, đổi tên chỉ đổi profiles.username. KPI2-MARK:27
+    assert.match(fn(name), /is_admin/, name);
+    assert.match(fn(name), /makeAppEmail\(/, name);
   }
-  assert.match(read('supabase/functions/_shared/common.ts'), /email: usernameToEmail\(username\)/);
-  assert.match(fn('change-username'), /update\(\{ username: newName, email: usernameToEmail\(newName\) \}\)/);
+  assert.match(read('supabase/functions/_shared/common.ts'), /export const makeAppEmail/);
+  assert.match(fn('change-username'), /\.update\(\{ username: newName \}\)/);
+  assert.doesNotMatch(fn('change-username'), /updateUserById/);
 });
 
 test('khóa đủ 5 phút từ lần sai thứ 5, hết khóa thì đếm lại', () => {
@@ -45,6 +48,7 @@ test('báo cáo có lệnh sửa và mục từ kpi_health_check', () => {
 
 test('kpi_health_check chỉ cho quản trị viên', () => {
   const sql = read('supabase/migrations/002_auth_plans.sql');
-  assert.match(sql, /if not public\.is_admin\(\) then/);
+  // YÊU CẦU (KPI2): hàm kiểm tra dùng kpi_is_admin() như các policy cùng migration. KPI2-MARK:28
+  assert.match(sql, /if not public\.kpi_is_admin\(\) then/);
   assert.match(sql, /revoke execute on function public\.kpi_health_check\(\) from public, anon/);
 });

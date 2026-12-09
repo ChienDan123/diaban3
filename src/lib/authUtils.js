@@ -1,80 +1,123 @@
-// YÊU CẦU (KPI2): hàm thuần cho đăng nhập: chuẩn hóa tên, email giả, kiểm tra mật khẩu, khóa tạm 5 phút. KPI2-MARK:30
-// Quy tắc chuẩn hóa giữ GIỐNG supabase/functions/_shared/common.ts.
-// Lưu ý: khóa tạm ở máy chỉ để nhắc người dùng; giới hạn thật nằm ở phía Supabase.
+Dán thành file mới. Hàm thuần, import bằng `import ... from '../lib/authUtils.js'`.
 
-export const FAKE_EMAIL_DOMAIN = 'kpi.local';
-export const LOCK_MAX_FAILS = 5;
+```js
+// YÊU CẦU (KPI2): Chuẩn hóa tên đăng nhập, kiểm tra mật khẩu, khóa tạm khi sai liên tiếp KPI2-MARK:30
+export const EMAIL_DOMAIN = 'kpi.local';
+export const MAX_FAILS = 5;
 export const LOCK_MS = 5 * 60 * 1000;
-export const LOCK_STORAGE_KEY = 'kpi.login.lock';
+
+export const AUTH_MESSAGES = {
+  badLogin: 'Tên đăng nhập hoặc mật khẩu không đúng',
+  usernameRule: 'Tên đăng nhập 3–30 ký tự: chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang',
+};
+
+const GUARD_KEY = 'kpi_login_guard';
+const REMEMBER_KEY = 'kpi_remember_username';
 
 export function normalizeUsername(raw) {
-  if (typeof raw !== 'string') return null;
-  const s = raw
+  return String(raw ?? '')
     .trim()
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/đ/g, 'd');
-  return /^[a-z0-9._-]{3,30}$/.test(s) ? s : null;
+}
+
+export function validateUsername(raw) {
+  const value = normalizeUsername(raw);
+  if (value.length < 3 || value.length > 30 || !/^[a-z0-9._-]+$/.test(value)) {
+    return { ok: false, value, error: AUTH_MESSAGES.usernameRule };
+  }
+  return { ok: true, value, error: '' };
 }
 
 export function usernameToEmail(raw) {
-  const u = normalizeUsername(raw);
-  return u ? u + '@' + FAKE_EMAIL_DOMAIN : null;
+  const r = validateUsername(raw);
+  return r.ok ? `${r.value}@${EMAIL_DOMAIN}` : null;
 }
 
-// Trả về { ok, errors: [chuỗi tiếng Việt] }.
-export function validatePassword(pw, username) {
-  const errors = [];
-  const p = typeof pw === 'string' ? pw : '';
-  if (p.length < 8) errors.push('Tối thiểu 8 ký tự');
-  if (!/[A-Z]/.test(p)) errors.push('Cần có chữ hoa');
-  if (!/[a-z]/.test(p)) errors.push('Cần có chữ thường');
-  if (!/[0-9]/.test(p)) errors.push('Cần có chữ số');
-  if (!/[^A-Za-z0-9]/.test(p)) errors.push('Cần có ký tự đặc biệt');
-  if (p && p.toLowerCase() === String(username || '').trim().toLowerCase()) {
-    errors.push('Không được trùng tên đăng nhập');
-  }
+export function passwordChecks(password, username) {
+  const p = String(password ?? '');
+  const u = normalizeUsername(username);
+  return [
+    { key: 'len', label: 'Tối thiểu 8 ký tự', ok: p.length >= 8 },
+    { key: 'upper', label: 'Có chữ hoa', ok: /\p{Lu}/u.test(p) },
+    { key: 'lower', label: 'Có chữ thường', ok: /\p{Ll}/u.test(p) },
+    { key: 'digit', label: 'Có chữ số', ok: /\d/.test(p) },
+    { key: 'special', label: 'Có ký tự đặc biệt', ok: /[^\p{L}\p{N}\s]/u.test(p) },
+    { key: 'notuser', label: 'Không trùng tên đăng nhập', ok: !u || normalizeUsername(p) !== u },
+  ];
+}
+
+export function validatePassword(password, username) {
+  const checks = passwordChecks(password, username);
+  const errors = checks.filter((c) => !c.ok).map((c) => c.label);
   return { ok: errors.length === 0, errors };
 }
 
-export function emptyLockState() {
-  return { fails: 0, lockedUntil: 0 };
-}
-
-// Số mili giây còn bị khóa (0 nếu không khóa).
-export function lockRemaining(state, now) {
-  const until = state && Number(state.lockedUntil) ? Number(state.lockedUntil) : 0;
-  return until > now ? until - now : 0;
+// ---- Khóa tạm (trạng thái thuần, truyền "now" để test được) ----
+export function normalizeGuard(state, now) {
+  const s = state && typeof state === 'object' ? state : { fails: 0, lockedUntil: 0 };
+  const lockedUntil = Number(s.lockedUntil) || 0;
+  if (lockedUntil && lockedUntil <= now) return { fails: 0, lockedUntil: 0 };
+  return { fails: Number(s.fails) || 0, lockedUntil };
 }
 
 export function registerFailure(state, now) {
-  const s = state || emptyLockState();
-  if (lockRemaining(s, now) > 0) return s;
-  const fails = (Number(s.fails) || 0) + 1;
-  if (fails >= LOCK_MAX_FAILS) return { fails: 0, lockedUntil: now + LOCK_MS };
-  return { fails, lockedUntil: 0 };
+  const s = normalizeGuard(state, now);
+  if (s.lockedUntil > now) return s;
+  const fails = s.fails + 1;
+  return fails >= MAX_FAILS ? { fails, lockedUntil: now + LOCK_MS } : { fails, lockedUntil: 0 };
 }
 
-export function registerSuccess() {
-  return emptyLockState();
+export function getLockRemainingMs(state, now) {
+  return Math.max(0, normalizeGuard(state, now).lockedUntil - now);
 }
 
-export function loadLockState(storage) {
+export function resetGuard() {
+  return { fails: 0, lockedUntil: 0 };
+}
+
+// ---- Lưu trên máy này (chỉ lưu tên đăng nhập, KHÔNG lưu mật khẩu) ----
+export function safeLocalStorage() {
   try {
-    const raw = storage && storage.getItem(LOCK_STORAGE_KEY);
-    if (!raw) return emptyLockState();
-    const o = JSON.parse(raw);
-    return { fails: Number(o.fails) || 0, lockedUntil: Number(o.lockedUntil) || 0 };
-  } catch (e) {
-    return emptyLockState();
+    return typeof window !== 'undefined' ? window.localStorage : null;
+  } catch {
+    return null;
   }
 }
-
-export function saveLockState(storage, state) {
+export function loadGuard(store) {
   try {
-    if (storage) storage.setItem(LOCK_STORAGE_KEY, JSON.stringify(state));
-  } catch (e) {
-    /* bỏ qua nếu không ghi được */
+    return JSON.parse(store?.getItem(GUARD_KEY) || 'null');
+  } catch {
+    return null;
+  }
+}
+export function saveGuard(store, state) {
+  try {
+    store?.setItem(GUARD_KEY, JSON.stringify(state));
+  } catch {
+    /* bỏ qua */
+  }
+}
+export function loadRemembered(store) {
+  try {
+    return store?.getItem(REMEMBER_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+export function saveRemembered(store, username) {
+  try {
+    store?.setItem(REMEMBER_KEY, username);
+  } catch {
+    /* bỏ qua */
+  }
+}
+export function clearRemembered(store) {
+  try {
+    store?.removeItem(REMEMBER_KEY);
+  } catch {
+    /* bỏ qua */
   }
 }

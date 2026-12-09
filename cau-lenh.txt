@@ -1,34 +1,1109 @@
-DỰ ÁN: DA-web-quan-ly-21a240
+KẾ HOẠCH:
+1. ✓ A1: supabase/migrations/002_auth_plans.sql (cột username, bảng mới, RLS bảng mới, hàm kiểm tra hệ thống) và supabase/tests/002_anon_block.sql
+2. ✓ B: src/lib/planner.js và tests/planner.test.js
+3. ✓ C: ba Edge Function và file dùng chung _shared/common.ts
+4. ✓ H: docs/KPI2-HUONG-DAN.md (file mới)
+5. ✗ A2: RLS của tasks, danh mục, profiles cho 4 vai trò (cần schema thật)
+6. ✗ D: cổng đăng nhập (cần AuthContext, routes, trang Tôi, supabase.js)
+7. ✗ E: trang Quản trị và Kiểm tra hệ thống (cần routes và menu)
+8. ✗ F: trang Hôm nay, Công việc, Kế hoạch (cần code thật)
+9. ✗ G: giao diện (cần tailwind.config, CSS gốc, layout)
+10. · Tiến độ KPI cũ: chưa thấy code nên không xác nhận được
 
-VIỆC PHẦN 2:
-1) Lượt này không có khối sửa mã. Việc còn lại là khôi phục các file mình đã ghi đè.
+Về việc kiểm lại: bạn chưa dán code nào, nên tôi chưa thể nói web đã đáp ứng yêu cầu hay chưa. Theo mục 6, tôi coi chưa có marker KPI2-MARK nào trong code. Các mục ✓ bên dưới đều là file mới. Nhánh A, B, C, G làm được ở chat riêng.
 
-**Đừng làm theo cảnh báo về `HomNay.jsx`.** Công cụ bảo xóa "chữ tiếng Việt nằm ngoài chuỗi" hoặc khôi phục file, nhưng đó là chữ hiển thị bình thường trong JSX. Mình đã kiểm cú pháp bản vá bằng esbuild và nó đúng. Xóa các dòng đó sẽ làm mất chữ trên nút.
+Hai chỗ tôi giữ đúng quy tắc, lệch so với chữ trong yêu cầu:
+- README không chứa mật khẩu khởi tạo. Hướng dẫn chỉ bảo bạn tự gõ giá trị vào Secret.
+- Hàm `distributeQuota` có thêm cờ tùy chọn `dayClosed` (ngày đã chốt). Hai ví dụ trong yêu cầu cần phân biệt "chưa báo cáo" (chia cho cả ngày hôm nay) với "đã chốt ngày" (chia lại cho các ngày còn lại).
 
-**Sao lưu còn bản cũ** của `planner.js` và `planner.test.js`. Để khôi phục, mở cửa sổ lệnh và chạy hai dòng này. Mình không cho công cụ tự chạy vì lệnh này ghi đè file.
+Giả định cần bạn xác nhận (xem mục (c)): `profiles.id` trùng `auth.users.id`, và `profiles.role` là cột chứa tên vai trò.
 
+=== File: supabase/migrations/002_auth_plans.sql | Hàm: FILE MỚI | Hành động: THÊM ===
+TÌM:
+
+(trống, file mới)
+
+THAY BẰNG:
+
+```sql
+-- YÊU CẦU (KPI2): cột đăng nhập, bảng kế hoạch/tiến độ/ngày nghỉ, RLS, hàm kiểm tra hệ thống. KPI2-MARK:1
+-- Chỉ dùng ALTER/CREATE IF NOT EXISTS, không xóa dữ liệu đang có.
+
+alter table public.profiles add column if not exists username text;
+alter table public.profiles add column if not exists must_change_password boolean not null default false;
+alter table public.profiles add column if not exists role text;
+create unique index if not exists profiles_username_uidx
+  on public.profiles (lower(username)) where username is not null;
+
+-- YÊU CẦU (KPI2): bổ sung đủ 4 vai trò nếu cột role là kiểu enum. KPI2-MARK:2
+do $$
+declare tn text; r text;
+begin
+  select format('%I.%I', n.nspname, t.typname) into tn
+  from pg_attribute a
+  join pg_type t on t.oid = a.atttypid
+  join pg_namespace n on n.oid = t.typnamespace
+  where a.attrelid = 'public.profiles'::regclass and a.attname = 'role' and t.typtype = 'e';
+  if tn is not null then
+    foreach r in array array['admin','leader','deputy','member'] loop
+      execute format('alter type %s add value if not exists %L', tn, r);
+    end loop;
+  end if;
+  if exists (select 1 from pg_constraint
+             where conrelid = 'public.profiles'::regclass and contype = 'c'
+               and pg_get_constraintdef(oid) ilike '%role%') then
+    raise notice 'profiles co rang buoc CHECK tren role: can kiem tra da cho phep du 4 vai tro admin, leader, deputy, member';
+  end if;
+end $$;
+
+create or replace function public.kpi_my_role()
+returns text language sql stable security definer set search_path = public as $$
+  select role::text from public.profiles where id = auth.uid()
+$$;
+create or replace function public.kpi_is_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce(public.kpi_my_role() = 'admin', false)
+$$;
+create or replace function public.kpi_is_manager()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce(public.kpi_my_role() in ('admin','leader','deputy'), false)
+$$;
+revoke all on function public.kpi_my_role() from public, anon;
+revoke all on function public.kpi_is_admin() from public, anon;
+revoke all on function public.kpi_is_manager() from public, anon;
+grant execute on function public.kpi_my_role() to authenticated;
+grant execute on function public.kpi_is_admin() to authenticated;
+grant execute on function public.kpi_is_manager() to authenticated;
+
+-- YÊU CẦU (KPI2): cột mới cho tasks phục vụ chia chỉ tiêu. KPI2-MARK:3
+alter table public.tasks add column if not exists target_qty integer;
+alter table public.tasks add column if not exists unit text;
+alter table public.tasks add column if not exists work_days_override smallint[];
+
+-- YÊU CẦU (KPI2): bảng mới. Kiểu cột id của tasks được đọc từ CSDL thật, không đoán. KPI2-MARK:4
+create table if not exists public.app_settings (
+  key text primary key,
+  value jsonb not null,
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.holidays (
+  id uuid primary key default gen_random_uuid(),
+  holiday_date date not null unique,
+  name text,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.plans (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  kind text not null check (kind in ('week','month')),
+  period_start date not null,
+  period_end date not null,
+  title text not null default '',
+  created_at timestamptz not null default now(),
+  check (period_end >= period_start)
+);
+create index if not exists plans_owner_idx on public.plans (owner_id, period_start);
+
+do $$
+declare tid text;
+begin
+  select format_type(a.atttypid, a.atttypmod) into tid
+  from pg_attribute a
+  where a.attrelid = 'public.tasks'::regclass and a.attname = 'id' and not a.attisdropped;
+  if tid is null then
+    raise exception 'Khong tim thay cot id cua bang tasks';
+  end if;
+
+  execute format($f$
+    create table if not exists public.plan_items (
+      id uuid primary key default gen_random_uuid(),
+      plan_id uuid not null references public.plans(id) on delete cascade,
+      task_id %s references public.tasks(id) on delete set null,
+      title text not null default '',
+      target_qty integer not null default 1 check (target_qty >= 0),
+      unit text,
+      start_date date,
+      due_date date,
+      note text,
+      sort_order integer not null default 0,
+      created_at timestamptz not null default now()
+    )$f$, tid);
+
+  execute format($f$
+    create table if not exists public.progress_logs (
+      id uuid primary key default gen_random_uuid(),
+      task_id %s not null references public.tasks(id) on delete cascade,
+      user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+      log_date date not null default ((now() at time zone 'Asia/Ho_Chi_Minh')::date),
+      qty integer not null default 0 check (qty >= 0),
+      note text,
+      tags text[] not null default '{}',
+      created_at timestamptz not null default now(),
+      updated_at timestamptz not null default now(),
+      unique (task_id, user_id, log_date)
+    )$f$, tid);
+end $$;
+create index if not exists plan_items_plan_idx on public.plan_items (plan_id);
+create index if not exists progress_logs_user_date_idx on public.progress_logs (user_id, log_date);
+create index if not exists progress_logs_task_idx on public.progress_logs (task_id);
+
+create or replace function public.kpi_touch_updated_at()
+returns trigger language plpgsql as $$
+begin
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists kpi_progress_logs_touch on public.progress_logs;
+create trigger kpi_progress_logs_touch before update on public.progress_logs
+  for each row execute function public.kpi_touch_updated_at();
+
+-- YÊU CẦU (KPI2): bật RLS, thu quyền truy cập ẩn danh, policy theo vai trò cho bảng mới. KPI2-MARK:5
+alter table public.app_settings enable row level security;
+alter table public.holidays enable row level security;
+alter table public.plans enable row level security;
+alter table public.plan_items enable row level security;
+alter table public.progress_logs enable row level security;
+revoke all on table public.app_settings, public.holidays, public.plans,
+  public.plan_items, public.progress_logs from anon;
+
+drop policy if exists kpi2_settings_read on public.app_settings;
+create policy kpi2_settings_read on public.app_settings
+  for select to authenticated using (true);
+drop policy if exists kpi2_settings_admin on public.app_settings;
+create policy kpi2_settings_admin on public.app_settings
+  for all to authenticated using (public.kpi_is_admin()) with check (public.kpi_is_admin());
+
+drop policy if exists kpi2_holidays_read on public.holidays;
+create policy kpi2_holidays_read on public.holidays
+  for select to authenticated using (true);
+drop policy if exists kpi2_holidays_admin on public.holidays;
+create policy kpi2_holidays_admin on public.holidays
+  for all to authenticated using (public.kpi_is_admin()) with check (public.kpi_is_admin());
+
+drop policy if exists kpi2_plans_own on public.plans;
+create policy kpi2_plans_own on public.plans
+  for all to authenticated
+  using (owner_id = auth.uid() or public.kpi_is_admin())
+  with check (owner_id = auth.uid() or public.kpi_is_admin());
+drop policy if exists kpi2_plans_manager_read on public.plans;
+create policy kpi2_plans_manager_read on public.plans
+  for select to authenticated using (public.kpi_is_manager());
+
+drop policy if exists kpi2_plan_items_own on public.plan_items;
+create policy kpi2_plan_items_own on public.plan_items
+  for all to authenticated
+  using (exists (select 1 from public.plans p
+                 where p.id = plan_id and (p.owner_id = auth.uid() or public.kpi_is_admin())))
+  with check (exists (select 1 from public.plans p
+                      where p.id = plan_id and (p.owner_id = auth.uid() or public.kpi_is_admin())));
+drop policy if exists kpi2_plan_items_manager_read on public.plan_items;
+create policy kpi2_plan_items_manager_read on public.plan_items
+  for select to authenticated using (public.kpi_is_manager());
+
+drop policy if exists kpi2_logs_read on public.progress_logs;
+create policy kpi2_logs_read on public.progress_logs
+  for select to authenticated using (user_id = auth.uid() or public.kpi_is_manager());
+drop policy if exists kpi2_logs_insert on public.progress_logs;
+create policy kpi2_logs_insert on public.progress_logs
+  for insert to authenticated
+  with check (user_id = auth.uid()
+              and exists (select 1 from public.tasks t where t.id = task_id));
+drop policy if exists kpi2_logs_update on public.progress_logs;
+create policy kpi2_logs_update on public.progress_logs
+  for update to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists kpi2_logs_delete on public.progress_logs;
+create policy kpi2_logs_delete on public.progress_logs
+  for delete to authenticated using (user_id = auth.uid() or public.kpi_is_admin());
+
+-- YÊU CẦU (KPI2): Realtime cho tasks và progress_logs, giá trị mặc định ngày làm việc. KPI2-MARK:6
+do $$
+declare t text;
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    foreach t in array array['tasks','progress_logs'] loop
+      if not exists (select 1 from pg_publication_tables
+                     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+        execute format('alter publication supabase_realtime add table public.%I', t);
+      end if;
+    end loop;
+  end if;
+end $$;
+insert into public.app_settings (key, value) values ('work_days', '[1,2,3,4,5]'::jsonb)
+  on conflict (key) do nothing;
+
+-- YÊU CẦU (KPI2): hàm kiểm tra hệ thống, chỉ admin gọi được. KPI2-MARK:7
+create or replace function public.kpi_hc_item(p_name text, p_ok boolean, p_hint text, p_fix text default null)
+returns jsonb language sql immutable as $$
+  select jsonb_build_object('name', p_name, 'ok', coalesce(p_ok, false), 'hint', p_hint, 'fix', p_fix)
+$$;
+revoke all on function public.kpi_hc_item(text, boolean, text, text) from public, anon, authenticated;
+
+create or replace function public.kpi_health_check()
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  res jsonb := '[]'::jsonb;
+  req text[] := array['profiles','tasks','plans','plan_items','progress_logs','holidays','app_settings'];
+  t text;
+  miss text[] := '{}';
+  norls text[] := '{}';
+  opened text[] := '{}';
+  norealtime text[] := '{}';
+  has_admin boolean;
+  has_trigger boolean;
+  has_recur boolean;
+  admin_default boolean;
+begin
+  if not public.kpi_is_admin() then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+
+  foreach t in array req loop
+    if to_regclass('public.' || t) is null then miss := miss || t; end if;
+  end loop;
+  res := res || jsonb_build_array(public.kpi_hc_item(
+    'Các bảng bắt buộc đã tồn tại', cardinality(miss) = 0,
+    case when cardinality(miss) = 0 then 'Đủ bảng' else 'Thiếu bảng: ' || array_to_string(miss, ', ') end,
+    'Chạy supabase/migrations/002_auth_plans.sql trong SQL Editor'));
+
+  foreach t in array req loop
+    if to_regclass('public.' || t) is not null then
+      if not (select c.relrowsecurity from pg_class c where c.oid = to_regclass('public.' || t)) then
+        norls := norls || t;
+      end if;
+    end if;
+  end loop;
+  res := res || jsonb_build_array(public.kpi_hc_item(
+    'RLS đã bật trên từng bảng', cardinality(norls) = 0,
+    case when cardinality(norls) = 0 then 'RLS đã bật' else 'Chưa bật RLS: ' || array_to_string(norls, ', ') end,
+    (select string_agg(format('alter table public.%I enable row level security;', x), ' ') from unnest(norls) x)));
+
+  foreach t in array req loop
+    if exists (select 1 from pg_policies p
+               where p.schemaname = 'public' and p.tablename = t and p.cmd in ('SELECT','ALL')
+                 and ('anon' = any(p.roles) or 'public' = any(p.roles))
+                 and (p.qual is null or p.qual !~* '(auth\.(uid|role|jwt)|kpi_)')) then
+      opened := opened || t;
+    end if;
+  end loop;
+  res := res || jsonb_build_array(public.kpi_hc_item(
+    'Truy vấn ẩn danh bị chặn', cardinality(opened) = 0,
+    case when cardinality(opened) = 0 then 'Không có policy mở cho người chưa đăng nhập'
+         else 'Có policy cho phép người chưa đăng nhập đọc: ' || array_to_string(opened, ', ') end,
+    'select tablename, policyname from pg_policies where schemaname = ''public'' and (''anon'' = any(roles) or ''public'' = any(roles));'));
+
+  select exists (select 1 from public.profiles where role::text = 'admin') into has_admin;
+  res := res || jsonb_build_array(public.kpi_hc_item(
+    'Đã có tài khoản admin', has_admin,
+    case when has_admin then 'Đã có admin' else 'Chưa có admin, hãy gọi hàm bootstrap-admin' end,
+    'Xem bước "Tạo tài khoản admin" trong docs/KPI2-HUONG-DAN.md'));
+
+  select exists (select 1 from pg_trigger tg join pg_proc p on p.oid = tg.tgfoid
+                 where tg.tgrelid = 'auth.users'::regclass and not tg.tgisinternal
+                   and (p.proname ilike '%profile%' or p.proname ilike '%new_user%' or p.proname ilike '%handle%'))
+    into has_trigger;
+  res := res || jsonb_build_array(public.kpi_hc_item(
+    'Trigger tạo profile khi có tài khoản mới', has_trigger,
+    case when has_trigger then 'Đã có trigger' else 'Không thấy trigger tạo profile trên auth.users' end,
+    'Chạy lại supabase/migrations/001 hoặc schema.sql ban đầu (phần trigger tạo profile)'));
+
+  select exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                 where n.nspname = 'public' and (p.proname ilike '%recurr%' or p.proname ilike '%repeat%'))
+    into has_recur;
+  res := res || jsonb_build_array(public.kpi_hc_item(
+    'Hàm sinh việc lặp', has_recur,
+    case when has_recur then 'Đã có hàm sinh việc lặp' else 'Không thấy hàm có tên chứa recurr hoặc repeat' end,
+    'Chạy lại phần hàm sinh việc lặp trong schema.sql ban đầu; nếu tên hàm khác thì báo để cập nhật phép kiểm'));
+
+  foreach t in array array['tasks','progress_logs'] loop
+    if not exists (select 1 from pg_publication_tables
+                   where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+      norealtime := norealtime || t;
+    end if;
+  end loop;
+  res := res || jsonb_build_array(public.kpi_hc_item(
+    'Realtime đã bật cho tasks và progress_logs', cardinality(norealtime) = 0,
+    case when cardinality(norealtime) = 0 then 'Đã bật Realtime' else 'Chưa bật Realtime: ' || array_to_string(norealtime, ', ') end,
+    (select string_agg(format('alter publication supabase_realtime add table public.%I;', x), ' ') from unnest(norealtime) x)));
+
+  select exists (select 1 from public.profiles where role::text = 'admin' and must_change_password)
+    into admin_default;
+  res := res || jsonb_build_array(public.kpi_hc_item(
+    'Admin đã đổi mật khẩu khởi tạo', not admin_default,
+    case when admin_default then 'Admin vẫn dùng mật khẩu khởi tạo' else 'Đã đổi mật khẩu' end,
+    'Đăng nhập admin và đổi mật khẩu ở trang Tôi'));
+
+  return res;
+end $$;
+revoke all on function public.kpi_health_check() from public, anon;
+grant execute on function public.kpi_health_check() to authenticated;
 ```
-cd /d "E:\To dia ban\web quan ly"
-node scripts/khoi-phuc-ban-cu.js "E:\lam o nha\Hoc Quang 2026\Cong cu Nhon lam\cong-cu-tong-hop 2 - Tiện ích\_sao_luu" --ghi
+
+HOÀN TÁC: xóa file; trong SQL Editor chạy `drop table if exists public.progress_logs, public.plan_items, public.plans, public.holidays, public.app_settings cascade;` (các cột thêm vào profiles/tasks có thể để lại).
+
+=== File: supabase/tests/002_anon_block.sql | Hàm: FILE MỚI | Hành động: THÊM ===
+TÌM:
+
+(trống, file mới)
+
+THAY BẰNG:
+
+```sql
+-- YÊU CẦU (KPI2): kiểm tra truy vấn ẩn danh bị chặn trên mọi bảng. KPI2-MARK:8
+-- Chạy trong SQL Editor sau khi đã có tài khoản admin. Kỳ vọng: toàn dòng PASS, không có FAIL.
+do $$
+declare
+  t text;
+  n bigint;
+begin
+  set local role anon;
+  foreach t in array array['profiles','tasks','plans','plan_items','progress_logs','holidays','app_settings'] loop
+    if to_regclass('public.' || t) is null then
+      raise notice 'BO QUA: khong co bang %', t;
+      continue;
+    end if;
+    begin
+      execute format('select count(*) from public.%I', t) into n;
+      if n > 0 then
+        raise exception 'FAIL: nguoi chua dang nhap doc duoc % dong tu bang %', n, t;
+      end if;
+      raise notice 'PASS: % tra ve rong cho nguoi chua dang nhap', t;
+    exception when insufficient_privilege then
+      raise notice 'PASS: % bi tu choi cho nguoi chua dang nhap', t;
+    end;
+  end loop;
+  reset role;
+end $$;
 ```
 
-Bản đang có được giữ trong thư mục `_truoc_khoi_phuc`.
+HOÀN TÁC: xóa file.
 
-**Chưa biết về 4 file Edge Function.** Công cụ có vẻ chỉ tìm theo từ đầu tiên trong lệnh `findstr` mình đưa, nên kết quả về chúng không hiện ra. Lệnh trên chỉ khôi phục nhóm này khi tìm đủ cả 4 file, và sẽ in ra từng file tìm thấy hay không. Chưa triển khai Edge Function khi `kpi2-restore` còn lỗi.
+=== File: src/lib/planner.js | Hàm: FILE MỚI | Hành động: THÊM ===
+TÌM:
 
-Danh sách hàm cần có:
-ket-qua-sao-luu.txt : TOÀN BỘ FILE
+(trống, file mới)
 
-Tổng kết:
-Hàm đã sửa theo file:
+THAY BẰNG:
+
+```js
+// YÊU CẦU (KPI2): lõi chia chỉ tiêu theo ngày làm việc, hàm thuần không phụ thuộc React/Supabase. KPI2-MARK:10
+// Mọi ngày là chuỗi 'YYYY-MM-DD'. Mọi số lượng là số nguyên không âm.
+
+const DAY_MS = 86400000;
+
+function toInt(n) {
+  const v = Math.round(Number(n));
+  return Number.isFinite(v) && v > 0 ? v : 0;
+}
+function parseISO(iso) {
+  const [y, m, d] = String(iso).split('-').map(Number);
+  return Date.UTC(y, m - 1, d);
+}
+function fmtISO(ms) {
+  const d = new Date(ms);
+  return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+}
+
+export function addDays(iso, n) {
+  return fmtISO(parseISO(iso) + n * DAY_MS);
+}
+
+// Thứ Hai của tuần chứa ngày iso
+export function weekStartOf(iso) {
+  const wd = new Date(parseISO(iso)).getUTCDay(); // 0 = Chủ nhật
+  return addDays(iso, -((wd + 6) % 7));
+}
+
+// Danh sách ngày làm việc trong [fromISO, toISO]. weekdays: 0 = Chủ nhật ... 6 = Thứ bảy (mặc định thứ Hai–thứ Sáu)
+export function listWorkDays(fromISO, toISO, opts = {}) {
+  const weekdays = Array.isArray(opts.weekdays) ? opts.weekdays : [1, 2, 3, 4, 5];
+  const hol = new Set(opts.holidays || []);
+  const out = [];
+  if (!fromISO || !toISO) return out;
+  const end = parseISO(toISO);
+  for (let t = parseISO(fromISO); t <= end; t += DAY_MS) {
+    const iso = fmtISO(t);
+    if (weekdays.includes(new Date(t).getUTCDay()) && !hol.has(iso)) out.push(iso);
+  }
+  return out;
+}
+
+// Chia đều total cho n ngày: phần dư cộng 1 cho các ngày ĐẦU. n <= 0 thì trả mảng rỗng.
+export function splitEvenly(total, n) {
+  const days = Math.trunc(Number(n));
+  if (!(days > 0)) return [];
+  const t = toInt(total);
+  const base = Math.floor(t / days);
+  const extra = t % days;
+  return Array.from({ length: days }, (_, i) => base + (i < extra ? 1 : 0));
+}
+
+function groupWeeks(rows) {
+  const map = new Map();
+  for (const r of rows) {
+    const k = weekStartOf(r.date);
+    const w = map.get(k) || { weekStart: k, qty: 0, done: 0, days: 0 };
+    w.qty += r.qty;
+    w.done += r.done;
+    w.days += 1;
+    map.set(k, w);
+  }
+  return [...map.values()];
+}
+
+/**
+ * Vào: { target, workDays, today, doneBefore, todayDone, dayClosed }
+ *  - workDays: các ngày làm việc từ hôm nay (hoặc ngày xét) đến hạn cuối
+ *  - doneBefore: tổng đã làm tới hết ngày hôm trước
+ *  - todayDone: đã làm hôm nay
+ *  - dayClosed (tùy chọn): true khi ngày hôm nay đã chốt, phần thiếu được dồn sang các ngày sau
+ * Ra: { remaining, over, missing, workDaysLeft, todayNeed, todayDone, todayRemaining, todayExtra,
+ *       tomorrowNeed, days[{date, qty, done, isToday}], weeks[], status }
+ * status: 'on_track' | 'ahead' | 'behind' | 'overdue' | 'done'
+ */
+export function distributeQuota(input = {}) {
+  const target = toInt(input.target);
+  const doneBefore = toInt(input.doneBefore);
+  const todayDone = toInt(input.todayDone);
+  const closed = !!input.dayClosed;
+
+  const all = [...new Set(Array.isArray(input.workDays) ? input.workDays : [])].sort();
+  const today = input.today || all[0] || null;
+  const days = today ? all.filter((d) => d >= today) : [];
+  const hasToday = days.length > 0 && days[0] === today;
+  const future = hasToday ? days.slice(1) : days;
+
+  const rawRemaining = target - doneBefore - todayDone;
+  const remaining = Math.max(0, rawRemaining);
+  const over = Math.max(0, -rawRemaining);
+  const remainingBefore = Math.max(0, target - doneBefore);
+  const todayNeed = hasToday ? splitEvenly(remainingBefore, days.length)[0] : 0;
+  const settled = closed || todayDone > 0;
+
+  let rows;
+  if (rawRemaining <= 0) {
+    rows = days.map((d) => ({ date: d, qty: 0, done: d === today ? todayDone : 0, isToday: d === today }));
+  } else if (hasToday && !settled) {
+    const q = splitEvenly(remainingBefore, days.length);
+    rows = days.map((d, i) => ({ date: d, qty: q[i], done: i === 0 ? todayDone : 0, isToday: i === 0 }));
+  } else {
+    const q = splitEvenly(remaining, future.length);
+    rows = [];
+    if (hasToday) rows.push({ date: today, qty: todayNeed, done: todayDone, isToday: true });
+    future.forEach((d, i) => rows.push({ date: d, qty: q[i], done: 0, isToday: false }));
+  }
+
+  const noTimeLeft = future.length === 0 && (!hasToday || closed);
+  let status;
+  if (rawRemaining <= 0) status = 'done';
+  else if (noTimeLeft) status = 'overdue';
+  else if (hasToday && todayDone > todayNeed) status = 'ahead';
+  else if (!hasToday || todayDone >= todayNeed) status = 'on_track';
+  else status = closed ? 'behind' : 'on_track';
+
+  const firstFuture = rows.find((r) => !r.isToday);
+  return {
+    remaining,
+    over,
+    missing: status === 'overdue' ? rawRemaining : 0,
+    workDaysLeft: days.length,
+    todayNeed,
+    todayDone,
+    todayRemaining: Math.max(0, todayNeed - todayDone),
+    todayExtra: Math.max(0, todayDone - todayNeed),
+    tomorrowNeed: firstFuture ? firstFuture.qty : 0,
+    days: rows,
+    weeks: groupWeeks(rows),
+    status,
+  };
+}
+
+// Kế hoạch tuần: tuần này làm với N đối tượng thì chỉ tiêu tuần = N, chia trên các ngày làm việc còn lại trong tuần.
+export function distributeWeek({ count, today, weekdays, holidays, doneBefore, todayDone, dayClosed } = {}) {
+  if (!today) return distributeQuota({ target: count, workDays: [] });
+  const weekEnd = addDays(weekStartOf(today), 6);
+  const workDays = listWorkDays(today, weekEnd, { weekdays, holidays });
+  return distributeQuota({ target: count, workDays, today, doneBefore, todayDone, dayClosed });
+}
+
+// Câu động viên ngắn theo kết quả
+export function encouragement(r) {
+  if (!r) return '';
+  if (r.status === 'done') return r.over > 0 ? `Hoàn thành chỉ tiêu, vượt ${r.over}. Làm tốt lắm!` : 'Hoàn thành chỉ tiêu. Làm tốt lắm!';
+  if (r.status === 'ahead') return `Vượt ${r.todayExtra}, ngày mai nhẹ hơn (còn ${r.tomorrowNeed}).`;
+  if (r.status === 'behind') return `Ngày mai cần ${r.tomorrowNeed} để bù.`;
+  if (r.status === 'overdue') return `Đã hết ngày làm việc, còn thiếu ${r.missing}.`;
+  return r.todayRemaining > 0 ? `Hôm nay còn ${r.todayRemaining} nữa là đạt chỉ tiêu ngày.` : 'Đạt chỉ tiêu hôm nay, giữ nhịp nhé!';
+}
+```
+
+HOÀN TÁC: xóa file.
+
+=== File: tests/planner.test.js | Hàm: FILE MỚI | Hành động: THÊM ===
+TÌM:
+
+(trống, file mới)
+
+THAY BẰNG:
+
+```js
+// YÊU CẦU (KPI2): kiểm tra lõi chia chỉ tiêu bằng dữ liệu giả. KPI2-MARK:11
+import assert from 'node:assert/strict';
+import { splitEvenly, listWorkDays, distributeQuota, distributeWeek, encouragement } from '../src/lib/planner.js';
+
+let passed = 0;
+function test(name, fn) {
+  try {
+    fn();
+    passed++;
+    console.log('ok - ' + name);
+  } catch (e) {
+    console.error('FAIL - ' + name);
+    console.error(e.message);
+    process.exitCode = 1;
+  }
+}
+const count = (arr, v) => arr.filter((x) => x === v).length;
+const MONTH = listWorkDays('2026-03-01', '2026-03-31');
+const base = { workDays: MONTH, today: MONTH[0], doneBefore: 0 };
+
+test('tháng 3/2026 có 22 ngày làm việc', () => {
+  assert.equal(MONTH.length, 22);
+});
+
+test('chỉ tiêu 100 trên 22 ngày: 12 ngày đầu 5, 10 ngày sau 4', () => {
+  const r = distributeQuota({ ...base, target: 100, todayDone: 0 });
+  const q = r.days.map((d) => d.qty);
+  assert.equal(q.length, 22);
+  assert.equal(count(q.slice(0, 12), 5), 12);
+  assert.equal(count(q.slice(12), 4), 10);
+  assert.equal(q.reduce((a, b) => a + b, 0), 100);
+  assert.equal(r.todayNeed, 5);
+  assert.equal(r.workDaysLeft, 22);
+  assert.equal(r.status, 'on_track');
+  assert.equal(r.weeks.length, 5);
+});
+
+test('hôm nay làm 1: còn 99 chia 21 ngày, 15 ngày đầu 5, 6 ngày sau 4', () => {
+  const r = distributeQuota({ ...base, target: 100, todayDone: 1 });
+  const f = r.days.filter((d) => !d.isToday).map((d) => d.qty);
+  assert.equal(r.remaining, 99);
+  assert.equal(f.length, 21);
+  assert.equal(count(f.slice(0, 15), 5), 15);
+  assert.equal(count(f.slice(15), 4), 6);
+  assert.equal(r.todayNeed, 5);
+  assert.equal(r.todayRemaining, 4);
+});
+
+test('hôm nay làm 10: còn 90 chia 21 ngày, 6 ngày đầu 5, 15 ngày sau 4', () => {
+  const r = distributeQuota({ ...base, target: 100, todayDone: 10 });
+  const f = r.days.filter((d) => !d.isToday).map((d) => d.qty);
+  assert.equal(r.remaining, 90);
+  assert.equal(count(f.slice(0, 6), 5), 6);
+  assert.equal(count(f.slice(6), 4), 15);
+  assert.equal(r.status, 'ahead');
+  assert.equal(r.todayExtra, 5);
+  assert.ok(encouragement(r).includes('Vượt 5'));
+});
+
+test('kế hoạch tuần 5 đối tượng, ngày 1 làm 0 (đã chốt): còn 5 chia 4 ngày, ngày đầu 2, còn lại 1', () => {
+  const r = distributeWeek({ count: 5, today: '2026-03-02', doneBefore: 0, todayDone: 0, dayClosed: true });
+  assert.equal(r.days.length, 5);
+  assert.equal(r.todayNeed, 1);
+  assert.deepEqual(r.days.filter((d) => !d.isToday).map((d) => d.qty), [2, 1, 1, 1]);
+  assert.equal(r.status, 'behind');
+});
+
+test('thiếu mà hết hạn thì overdue và ghi số còn thiếu', () => {
+  const a = distributeQuota({ target: 10, workDays: [], today: '2026-03-06', doneBefore: 4, todayDone: 0 });
+  assert.equal(a.status, 'overdue');
+  assert.equal(a.missing, 6);
+  const b = distributeQuota({ target: 10, workDays: ['2026-03-06'], today: '2026-03-06', doneBefore: 4, todayDone: 3, dayClosed: true });
+  assert.equal(b.status, 'overdue');
+  assert.equal(b.missing, 3);
+  const c = distributeQuota({ target: 10, workDays: ['2026-03-06'], today: '2026-03-06', doneBefore: 4, todayDone: 3 });
+  assert.notEqual(c.status, 'overdue');
+});
+
+test('ngày nghỉ, thứ Bảy, Chủ nhật được bỏ qua', () => {
+  assert.deepEqual(
+    listWorkDays('2026-03-02', '2026-03-08', { holidays: ['2026-03-04'] }),
+    ['2026-03-02', '2026-03-03', '2026-03-05', '2026-03-06']
+  );
+  assert.deepEqual(
+    listWorkDays('2026-03-02', '2026-03-08', { weekdays: [1, 2, 3, 4, 5, 6], holidays: ['2026-03-04'] }),
+    ['2026-03-02', '2026-03-03', '2026-03-05', '2026-03-06', '2026-03-07']
+  );
+  for (const d of MONTH) {
+    const wd = new Date(d + 'T00:00:00Z').getUTCDay();
+    assert.ok(wd !== 0 && wd !== 6);
+  }
+});
+
+test('vượt chỉ tiêu thì done', () => {
+  const r = distributeQuota({ target: 10, workDays: MONTH, today: MONTH[0], doneBefore: 8, todayDone: 5 });
+  assert.equal(r.status, 'done');
+  assert.equal(r.remaining, 0);
+  assert.equal(r.over, 3);
+  assert.ok(r.days.every((d) => d.qty === 0));
+});
+
+test('chia cho 0 ngày và dữ liệu rỗng không lỗi', () => {
+  assert.deepEqual(splitEvenly(5, 0), []);
+  assert.deepEqual(splitEvenly(7, 3), [3, 2, 2]);
+  assert.doesNotThrow(() => distributeQuota());
+  const r = distributeQuota({ target: 5, workDays: [], doneBefore: 0, todayDone: 0 });
+  assert.equal(r.status, 'overdue');
+  assert.equal(r.missing, 5);
+  assert.equal(r.days.length, 0);
+});
+
+test('hụt chỉ tiêu: ngày mai cần bù', () => {
+  const r = distributeQuota({ ...base, target: 100, todayDone: 0, dayClosed: true });
+  const f = r.days.filter((d) => !d.isToday).map((d) => d.qty);
+  assert.equal(f.length, 21);
+  assert.equal(count(f.slice(0, 16), 5), 16);
+  assert.equal(count(f.slice(16), 4), 5);
+  assert.equal(r.tomorrowNeed, 5);
+  assert.equal(r.status, 'behind');
+  assert.ok(encouragement(r).includes('Ngày mai cần 5 để bù'));
+});
+
+test('xét giữa tháng và hôm nay là ngày nghỉ', () => {
+  const mid = distributeQuota({ target: 32, workDays: MONTH, today: '2026-03-10', doneBefore: 0, todayDone: 0 });
+  assert.equal(mid.workDaysLeft, 16);
+  assert.equal(mid.todayNeed, 2);
+  const sat = distributeQuota({ target: 17, workDays: MONTH, today: '2026-03-07', doneBefore: 0, todayDone: 0 });
+  assert.equal(sat.workDaysLeft, 17);
+  assert.equal(sat.todayNeed, 0);
+  assert.ok(sat.days.every((d) => !d.isToday));
+});
+
+console.log(process.exitCode ? 'FAIL' : 'PASS (' + passed + ' kiểm tra)');
+```
+
+HOÀN TÁC: xóa file.
+
+Dùng package.json có `"type": "module"` (mẫu Vite mặc định). Nếu `node tests/planner.test.js` báo lỗi import thì dán package.json (mục (c)).
+
+=== File: supabase/functions/_shared/common.ts | Hàm: FILE MỚI | Hành động: THÊM ===
+TÌM:
+
+(trống, file mới)
+
+THAY BẰNG:
+
+```ts
+// YÊU CẦU (KPI2): tiện ích dùng chung cho các Edge Function, không ghi log mật khẩu hay email. KPI2-MARK:20
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+
+export const ROLES = ["admin", "leader", "deputy", "member"] as const;
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+export function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+export function preflight(req: Request): Response | null {
+  return req.method === "OPTIONS" ? new Response("ok", { headers: corsHeaders }) : null;
+}
+
+export async function readBody(req: Request): Promise<Record<string, any>> {
+  try {
+    const b = await req.json();
+    return b && typeof b === "object" ? b : {};
+  } catch {
+    return {};
+  }
+}
+
+// Chữ thường, không dấu, 3–30 ký tự gồm a-z 0-9 . _ -
+export function normalizeUsername(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const s = raw
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d");
+  return /^[a-z0-9._-]{3,30}$/.test(s) ? s : null;
+}
+
+export const usernameToEmail = (u: string): string => `${u}@kpi.local`;
+
+export function validatePassword(pw: unknown, username?: string): string | null {
+  if (typeof pw !== "string" || pw.length < 8) return "Mật khẩu tối thiểu 8 ký tự";
+  if (!/[A-Z]/.test(pw)) return "Mật khẩu cần có chữ hoa";
+  if (!/[a-z]/.test(pw)) return "Mật khẩu cần có chữ thường";
+  if (!/[0-9]/.test(pw)) return "Mật khẩu cần có chữ số";
+  if (!/[^A-Za-z0-9]/.test(pw)) return "Mật khẩu cần có ký tự đặc biệt";
+  if (username && pw.toLowerCase() === username.toLowerCase()) return "Mật khẩu không được trùng tên đăng nhập";
+  return null;
+}
+
+// Khóa service_role chỉ nằm ở đây (biến môi trường do Supabase cấp cho Edge Function)
+export function adminClient() {
+  return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+// Xác định người gọi bằng JWT. Khóa anon hoặc JWT sai thì trả null.
+export async function getCaller(req: Request, admin: ReturnType<typeof adminClient>) {
+  const h = req.headers.get("Authorization") || "";
+  const token = h.startsWith("Bearer ") ? h.slice(7) : "";
+  if (!token) return null;
+  const { data, error } = await admin.auth.getUser(token);
+  if (error || !data?.user) return null;
+  const { data: p } = await admin.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
+  return { id: data.user.id, role: String(p?.role ?? "") };
+}
+```
+
+HOÀN TÁC: xóa file.
+
+=== File: supabase/functions/bootstrap-admin/index.ts | Hàm: FILE MỚI | Hành động: THÊM ===
+TÌM:
+
+(trống, file mới)
+
+THAY BẰNG:
+
+```ts
+// YÊU CẦU (KPI2): tạo admin đúng một lần, mật khẩu đọc từ Secret ADMIN_BOOTSTRAP_PASSWORD. KPI2-MARK:21
+import { adminClient, json, preflight, readBody, usernameToEmail } from "../_shared/common.ts";
+
+Deno.serve(async (req) => {
+  const pre = preflight(req);
+  if (pre) return pre;
+  const body = await readBody(req);
+  if (body.ping === true) return json({ ok: true, fn: "bootstrap-admin" });
+  if (req.method !== "POST") return json({ ok: false, code: "method_not_allowed" }, 405);
+
+  try {
+    const pw = Deno.env.get("ADMIN_BOOTSTRAP_PASSWORD");
+    if (!pw) return json({ ok: false, code: "missing_secret" }, 500);
+
+    const admin = adminClient();
+    const { count, error: cErr } = await admin
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("role", "admin");
+    if (cErr) return json({ ok: false, code: "db_error" }, 500);
+    if ((count ?? 0) > 0) return json({ ok: false, code: "already_bootstrapped" }, 409);
+
+    const { data, error: uErr } = await admin.auth.admin.createUser({
+      email: usernameToEmail("admin"),
+      password: pw,
+      email_confirm: true,
+      user_metadata: { username: "admin" },
+    });
+    if (uErr || !data?.user) {
+      const exists = /already|registered|exists/i.test(uErr?.message ?? "");
+      return json({ ok: false, code: exists ? "user_exists" : "create_failed" }, exists ? 409 : 500);
+    }
+
+    const { error: pErr } = await admin
+      .from("profiles")
+      .upsert({ id: data.user.id, username: "admin", role: "admin", must_change_password: true }, { onConflict: "id" });
+    if (pErr) {
+      await admin.auth.admin.deleteUser(data.user.id);
+      return json({ ok: false, code: "profile_failed" }, 500);
+    }
+    return json({ ok: true });
+  } catch {
+    return json({ ok: false, code: "server_error" }, 500);
+  }
+});
+```
+
+HOÀN TÁC: xóa file; chạy `supabase functions delete bootstrap-admin`.
+
+=== File: supabase/functions/change-username/index.ts | Hàm: FILE MỚI | Hành động: THÊM ===
+TÌM:
+
+(trống, file mới)
+
+THAY BẰNG:
+
+```ts
+// YÊU CẦU (KPI2): đổi tên đăng nhập, cập nhật cả email giả của auth và profiles.username. KPI2-MARK:22
+import { adminClient, getCaller, json, normalizeUsername, preflight, readBody, usernameToEmail } from "../_shared/common.ts";
+
+Deno.serve(async (req) => {
+  const pre = preflight(req);
+  if (pre) return pre;
+  const body = await readBody(req);
+  if (body.ping === true) return json({ ok: true, fn: "change-username" });
+  if (req.method !== "POST") return json({ ok: false, code: "method_not_allowed" }, 405);
+
+  try {
+    const admin = adminClient();
+    const caller = await getCaller(req, admin);
+    if (!caller) return json({ ok: false, code: "unauthorized" }, 401);
+
+    const next = normalizeUsername(body.username);
+    if (!next) {
+      return json({ ok: false, code: "invalid_username", message: "Tên đăng nhập gồm 3–30 ký tự: chữ không dấu, số, dấu chấm, gạch dưới, gạch ngang" }, 400);
+    }
+
+    const { data: me } = await admin.from("profiles").select("username").eq("id", caller.id).maybeSingle();
+    const old = me?.username ? String(me.username) : null;
+    if (old === next) return json({ ok: true, username: next });
+
+    const { data: taken } = await admin.from("profiles").select("id").eq("username", next).neq("id", caller.id).maybeSingle();
+    if (taken) return json({ ok: false, code: "taken", message: "Tên đăng nhập đã có người dùng" }, 409);
+
+    const { error: eErr } = await admin.auth.admin.updateUserById(caller.id, {
+      email: usernameToEmail(next),
+      email_confirm: true,
+    });
+    if (eErr) return json({ ok: false, code: "update_failed" }, 500);
+
+    const { error: pErr } = await admin.from("profiles").update({ username: next }).eq("id", caller.id);
+    if (pErr) {
+      if (old) await admin.auth.admin.updateUserById(caller.id, { email: usernameToEmail(old), email_confirm: true });
+      return json({ ok: false, code: "profile_failed" }, 500);
+    }
+    return json({ ok: true, username: next });
+  } catch {
+    return json({ ok: false, code: "server_error" }, 500);
+  }
+});
+```
+
+HOÀN TÁC: xóa file; chạy `supabase functions delete change-username`.
+
+=== File: supabase/functions/admin-manage-user/index.ts | Hàm: FILE MỚI | Hành động: THÊM ===
+TÌM:
+
+(trống, file mới)
+
+THAY BẰNG:
+
+```ts
+// YÊU CẦU (KPI2): admin tạo/khóa/mở khóa/xóa tài khoản, đặt lại mật khẩu, đổi vai trò. KPI2-MARK:23
+import {
+  ROLES, adminClient, getCaller, json, normalizeUsername, preflight, readBody,
+  usernameToEmail, validatePassword,
+} from "../_shared/common.ts";
+
+Deno.serve(async (req) => {
+  const pre = preflight(req);
+  if (pre) return pre;
+  const body = await readBody(req);
+  if (body.ping === true) return json({ ok: true, fn: "admin-manage-user" });
+  if (req.method !== "POST") return json({ ok: false, code: "method_not_allowed" }, 405);
+
+  try {
+    const admin = adminClient();
+    const caller = await getCaller(req, admin);
+    if (!caller) return json({ ok: false, code: "unauthorized" }, 401);
+    if (caller.role !== "admin") return json({ ok: false, code: "forbidden" }, 403);
+
+    const action = String(body.action ?? "");
+    const isRole = (r: unknown): r is (typeof ROLES)[number] => ROLES.includes(r as never);
+
+    const countAdmins = async () => {
+      const { count } = await admin.from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin");
+      return count ?? 0;
+    };
+
+    if (action === "list_locked") {
+      const { data, error } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+      if (error) return json({ ok: false, code: "list_failed" }, 500);
+      const now = Date.now();
+      const ids = (data?.users ?? [])
+        .filter((u: any) => u.banned_until && new Date(u.banned_until).getTime() > now)
+        .map((u: any) => u.id);
+      return json({ ok: true, lockedIds: ids });
+    }
+
+    if (action === "create") {
+      const username = normalizeUsername(body.username);
+      if (!username) return json({ ok: false, code: "invalid_username" }, 400);
+      if (!isRole(body.role)) return json({ ok: false, code: "invalid_role" }, 400);
+      const pwErr = validatePassword(body.password, username);
+      if (pwErr) return json({ ok: false, code: "weak_password", message: pwErr }, 400);
+
+      const { data: taken } = await admin.from("profiles").select("id").eq("username", username).maybeSingle();
+      if (taken) return json({ ok: false, code: "taken" }, 409);
+
+      const { data, error } = await admin.auth.admin.createUser({
+        email: usernameToEmail(username),
+        password: body.password,
+        email_confirm: true,
+        user_metadata: { username },
+      });
+      if (error || !data?.user) return json({ ok: false, code: "create_failed" }, 500);
+
+      const { error: pErr } = await admin
+        .from("profiles")
+        .upsert({ id: data.user.id, username, role: body.role, must_change_password: true }, { onConflict: "id" });
+      if (pErr) {
+        await admin.auth.admin.deleteUser(data.user.id);
+        return json({ ok: false, code: "profile_failed" }, 500);
+      }
+      return json({ ok: true, id: data.user.id });
+    }
+
+    const userId = typeof body.userId === "string" ? body.userId : "";
+    if (!userId) return json({ ok: false, code: "missing_user" }, 400);
+    const { data: target } = await admin.from("profiles").select("id, username, role").eq("id", userId).maybeSingle();
+    if (!target) return json({ ok: false, code: "not_found" }, 404);
+
+    const isSelf = userId === caller.id;
+    const targetIsAdmin = String(target.role) === "admin";
+
+    if (action === "reset_password") {
+      const pwErr = validatePassword(body.newPassword, target.username ? String(target.username) : undefined);
+      if (pwErr) return json({ ok: false, code: "weak_password", message: pwErr }, 400);
+      const { error } = await admin.auth.admin.updateUserById(userId, { password: body.newPassword });
+      if (error) return json({ ok: false, code: "reset_failed" }, 500);
+      await admin.from("profiles").update({ must_change_password: true }).eq("id", userId);
+      return json({ ok: true });
+    }
+
+    if (action === "unlock") {
+      const { error } = await admin.auth.admin.updateUserById(userId, { ban_duration: "none" });
+      return error ? json({ ok: false, code: "unlock_failed" }, 500) : json({ ok: true });
+    }
+
+    if (action === "lock" || action === "delete" || action === "set_role") {
+      if (isSelf) return json({ ok: false, code: "cannot_self" }, 400);
+      const losesAdmin = action !== "set_role" || (isRole(body.role) && body.role !== "admin");
+      if (targetIsAdmin && losesAdmin && (await countAdmins()) <= 1) {
+        return json({ ok: false, code: "last_admin" }, 409);
+      }
+    }
+
+    if (action === "lock") {
+      const { error } = await admin.auth.admin.updateUserById(userId, { ban_duration: "876000h" });
+      return error ? json({ ok: false, code: "lock_failed" }, 500) : json({ ok: true });
+    }
+
+    if (action === "set_role") {
+      if (!isRole(body.role)) return json({ ok: false, code: "invalid_role" }, 400);
+      const { error } = await admin.from("profiles").update({ role: body.role }).eq("id", userId);
+      return error ? json({ ok: false, code: "role_failed" }, 500) : json({ ok: true });
+    }
+
+    if (action === "delete") {
+      const { error } = await admin.auth.admin.deleteUser(userId);
+      if (error) return json({ ok: false, code: "delete_failed" }, 500);
+      await admin.from("profiles").delete().eq("id", userId);
+      return json({ ok: true });
+    }
+
+    return json({ ok: false, code: "unknown_action" }, 400);
+  } catch {
+    return json({ ok: false, code: "server_error" }, 500);
+  }
+});
+```
+
+HOÀN TÁC: xóa file; chạy `supabase functions delete admin-manage-user`.
+
+=== File: docs/KPI2-HUONG-DAN.md | Hàm: FILE MỚI | Hành động: THÊM ===
+TÌM:
+
+(trống, file mới)
+
+THAY BẰNG:
+
+```md
+<!-- YÊU CẦU (KPI2): hướng dẫn cài đặt đăng nhập, Edge Function, kiểm tra hệ thống. KPI2-MARK:70 -->
+# Hướng dẫn cài đặt KPI2
+
+Không ghi mật khẩu thật vào file nào trong dự án hoặc đẩy lên GitHub.
+
+## Bước 1: Chạy migration
+Mở Supabase, vào SQL Editor, dán toàn bộ `supabase/migrations/002_auth_plans.sql` rồi chạy. Chạy lại nhiều lần không sao.
+
+## Bước 2: Tắt xác nhận email
+Vào Authentication, Providers, Email, tắt "Confirm email". Bắt buộc, vì email đăng nhập là email giả dạng `<tên>@kpi.local`.
+
+## Bước 3: Đặt Secret cho mật khẩu khởi tạo
+Vào Edge Functions, Secrets, thêm Secret tên `ADMIN_BOOTSTRAP_PASSWORD`. Giá trị là mật khẩu khởi tạo bạn tự chọn và tự gõ tại đây. Chỉ nhập trong trang Secrets, không dán vào file mã nguồn.
+
+## Bước 4: Triển khai các Edge Function
+Trong thư mục dự án, đã đăng nhập Supabase CLI và liên kết dự án, chạy lần lượt:
+
+    supabase functions deploy bootstrap-admin
+    supabase functions deploy change-username
+    supabase functions deploy admin-manage-user
+
+## Bước 5: Tạo tài khoản admin
+Gọi hàm một lần (thay `<PROJECT_REF>` và `<ANON_KEY>` bằng giá trị trong Project Settings, API):
+
+    curl.exe -X POST "https://<PROJECT_REF>.supabase.co/functions/v1/bootstrap-admin" -H "Authorization: Bearer <ANON_KEY>" -H "Content-Type: application/json" -d "{}"
+
+Kết quả `{"ok":true}` là xong. Gọi lần hai sẽ bị từ chối (`already_bootstrapped`). Sau đó có thể xóa Secret `ADMIN_BOOTSTRAP_PASSWORD`.
+
+## Bước 6: Đăng nhập lần đầu
+Đăng nhập tên `admin` với mật khẩu khởi tạo của bạn, đổi mật khẩu ngay khi được yêu cầu.
+
+## Bước 7: Site URL và Redirect URL
+Vào Authentication, URL Configuration. Site URL và Redirect URLs phải khớp địa chỉ trang web đang chạy (ví dụ địa chỉ GitHub Pages của bạn).
+
+## Bước 8: Kiểm tra hệ thống
+Đăng nhập admin, vào Quản trị, bấm "Kiểm tra hệ thống". Mục nào ✗ thì bấm "Sao chép lệnh sửa", chạy trong SQL Editor, rồi kiểm tra lại.
+Có thể chạy thêm `supabase/tests/002_anon_block.sql` trong SQL Editor, kỳ vọng toàn dòng PASS.
+
+## Đăng nhập Google (tùy chọn)
+Mặc định ẩn. Chỉ bật bằng cờ cấu hình khi bạn đã cấu hình nhà cung cấp Google trong Supabase.
+```
+
+HOÀN TÁC: xóa file.
+
+Không có khối XOÁ nào: chưa có bằng chứng thừa trong dữ liệu đã gửi.
+
+Hàm đã sửa/thêm theo file:
+supabase/migrations/002_auth_plans.sql : kpi_my_role, kpi_is_admin, kpi_is_manager, kpi_touch_updated_at, kpi_hc_item, kpi_health_check
+supabase/tests/002_anon_block.sql : FILE MỚI
+src/lib/planner.js : addDays, weekStartOf, listWorkDays, splitEvenly, distributeQuota, distributeWeek, encouragement
+tests/planner.test.js : FILE MỚI
+supabase/functions/_shared/common.ts : json, preflight, readBody, normalizeUsername, usernameToEmail, validatePassword, adminClient, getCaller
+supabase/functions/bootstrap-admin/index.ts : FILE MỚI
+supabase/functions/change-username/index.ts : FILE MỚI
+supabase/functions/admin-manage-user/index.ts : FILE MỚI
+docs/KPI2-HUONG-DAN.md : FILE MỚI
+
+Đã xoá (có bằng chứng thừa):
 Không có
 
-Mục thiếu hàm: nội dung các Edge Function trong sao lưu chưa rõ. Mục kế hoạch tự gõ vẫn chờ bạn chọn: tính điểm cơ bản bao nhiêu, hoặc chờ Tổ trưởng duyệt.
+Danh sách hàm cần có:
+supabase/schema.sql hoặc các file trong supabase/migrations (bản 001 cũ) : TOÀN BỘ FILE
+package.json : TOÀN BỘ FILE
+src/lib/supabase.js : TOÀN BỘ FILE
+AuthContext (file context đăng nhập hiện có) : TOÀN BỘ FILE
+main.jsx và App.jsx (nơi khai báo HashRouter và các Route) : TOÀN BỘ FILE
+Layout (file khung trang chứa thanh menu) : TOÀN BỘ FILE
+trang Tôi : TOÀN BỘ FILE
+trang Hôm nay : TOÀN BỘ FILE
+trang Công việc (danh sách và form thêm/sửa đầu việc) : TOÀN BỘ FILE
+trang Quản trị cũ (nếu đã có) : TOÀN BỘ FILE
+trang Thống kê và phần xuất Excel (nếu đã có) : TOÀN BỘ FILE
+tailwind.config.js : TOÀN BỘ FILE
+src/index.css : TOÀN BỘ FILE
+index.html : id gốc, các thẻ <script>
+các file thẻ/nút/thanh tiến độ dùng chung trong src/components : TOÀN BỘ FILE
 
-(4) 4 bước tự kiểm tra
-1. node tests/jsx-syntax.test.js. Kỳ vọng: PASS
-2. node tests/kpi2-g-contrast.test.js. Kỳ vọng: PASS
-3. node tests/planner.test.js. Kỳ vọng: PASS sau khi khôi phục
-4. node tests/kpi2-restore.test.js. Kỳ vọng: PASS nếu khôi phục đủ 6 file, FAIL nếu còn thiếu
+(n) 7 bước tự kiểm tra
+1. node tests/planner.test.js — Kỳ vọng: PASS
+2. node tests/scoring.test.js — Kỳ vọng: PASS
+3. node tests/sensitive.test.js — Kỳ vọng: PASS
+4. findstr /s /n /c:"KPI2-MARK:" *.js *.ts *.sql *.md — Kỳ vọng: thấy MARK 1–8, 10, 11, 20–23, 70
+5. findstr /s /n /c:"KPI-MARK:" *.js *.jsx — dán kết quả để tôi biết phần KPI cũ đã có đến đâu
+6. findstr /s /n /i /c:"service_role" src\*.js src\*.jsx — Kỳ vọng: không có dòng nào
+7. findstr /s /n /c:"Admin123" *.js *.jsx *.ts *.sql *.md *.json — Kỳ vọng: không có dòng nào
 
-TIẾP THEO: chạy lệnh khôi phục, rồi gửi lại kết quả kiểm tra kèm `ket-qua-sao-luu.txt`.
+TIẾP THEO: bạn dán các file ở mục (c) trong MỘT lần để tôi làm A2 (RLS tasks/danh mục theo 4 vai trò), D, E, F, G theo thứ tự.

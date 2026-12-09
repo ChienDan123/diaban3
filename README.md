@@ -78,7 +78,7 @@ Nút đăng nhập Google được giữ trong mã nhưng ẩn mặc định. Mu
 <!-- YÊU CẦU (KPI2): các bước KPI2 trỏ về hướng dẫn chi tiết, không ghi mật khẩu. KPI2-MARK:74 -->
 Làm theo `docs/HUONG-DAN-KPI2.md` (Bước 1 đến Bước 10). Tóm tắt thứ tự:
 - Chạy `supabase/migrations/002_auth_plans.sql` trong SQL Editor.
-- Tắt xác nhận email (email đăng nhập là email giả dạng `<tên>@kpi.local`).
+- Tắt xác nhận email (email đăng nhập là email giả dạng `<mã-tài-khoản>@app.invalid`, tên đăng nhập chỉ nằm trong bảng profiles). <!-- YÊU CẦU (KPI2): khớp thiết kế app.invalid. KPI2-MARK:74 -->
 - Tự đặt Secret `ADMIN_BOOTSTRAP_PASSWORD` bằng lệnh `supabase secrets set`, không ghi mật khẩu vào mã nguồn hay tệp nào.
 - Triển khai 3 Edge Function: `bootstrap-admin`, `change-username`, `admin-manage-user`.
 - Gọi `bootstrap-admin` đúng một lần để tạo tài khoản admin, đăng nhập `admin` và đổi mật khẩu ngay.

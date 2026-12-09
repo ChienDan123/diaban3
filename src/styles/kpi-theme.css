@@ -1,0 +1,136 @@
+Dán thành file mới. Chưa có tác dụng cho đến khi `main.jsx` import `./styles/kpi-theme.css` (xin file ở mục (c)). Tailwind của bạn vẫn chạy bình thường.
+
+```css
+/* YÊU CẦU (KPI2): Token màu xanh lá, chế độ tối, cỡ chữ máy tính, hiệu ứng, tương phản KPI2-MARK:60 */
+:root {
+  --kpi-primary: #16A34A;
+  --kpi-primary-hover: #15803D;
+  --kpi-btn-bg: #15803D;          /* nền nút có chữ: đủ tương phản với chữ trắng */
+  --kpi-btn-bg-hover: #166534;
+  --kpi-on-primary: #FFFFFF;
+  --kpi-bg: #F0FDF4;
+  --kpi-card: #FFFFFF;
+  --kpi-border: #BBF7D0;
+  --kpi-text: #14532D;
+  --kpi-muted: #3F6B4F;
+  --kpi-accent: #F59E0B;
+  --kpi-accent-soft: #FEF3C7;
+  --kpi-accent-text: #78350F;
+  --kpi-danger: #DC2626;
+  --kpi-danger-text: #B91C1C;
+  --kpi-warn: #EAB308;
+  --kpi-focus: #15803D;
+  --kpi-banner-from: #14532D;
+  --kpi-banner-to: #15803D;
+  --kpi-font-base: 16px;
+}
+
+:root[data-theme="dark"],
+.dark {
+  --kpi-primary: #22C55E;
+  --kpi-primary-hover: #4ADE80;
+  --kpi-btn-bg: #22C55E;
+  --kpi-btn-bg-hover: #4ADE80;
+  --kpi-on-primary: #052E16;
+  --kpi-bg: #052E16;
+  --kpi-card: #0B3D1E;
+  --kpi-border: #166534;
+  --kpi-text: #DCFCE7;
+  --kpi-muted: #86EFAC;
+  --kpi-accent: #FBBF24;
+  --kpi-accent-soft: #451A03;
+  --kpi-accent-text: #FDE68A;
+  --kpi-danger: #F87171;
+  --kpi-danger-text: #FCA5A5;
+  --kpi-warn: #FACC15;
+  --kpi-focus: #FDE047;
+  --kpi-banner-from: #052E16;
+  --kpi-banner-to: #166534;
+}
+
+@media (min-width: 1024px) {
+  :root { --kpi-font-base: 17.5px; }
+}
+
+html { font-size: var(--kpi-font-base); }
+body { background: var(--kpi-bg); color: var(--kpi-text); }
+
+.kpi-card {
+  background: var(--kpi-card);
+  border: 1px solid var(--kpi-border);
+  border-radius: 0.9rem;
+  box-shadow: 0 1px 3px rgba(20, 83, 45, 0.08);
+}
+.kpi-banner {
+  background: linear-gradient(120deg, var(--kpi-banner-from), var(--kpi-banner-to));
+  color: #FFFFFF;
+}
+.kpi-label { display: block; font-weight: 600; margin-bottom: 0.3rem; }
+.kpi-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--kpi-border);
+  border-radius: 0.6rem;
+  background: var(--kpi-card);
+  color: var(--kpi-text);
+}
+.kpi-btn {
+  min-height: 44px;
+  padding: 0.5rem 1.1rem;
+  border-radius: 0.6rem;
+  border: 1px solid transparent;
+  background: var(--kpi-btn-bg);
+  color: var(--kpi-on-primary);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+.kpi-btn:hover:not(:disabled) { background: var(--kpi-btn-bg-hover); }
+.kpi-btn:active:not(:disabled) { transform: scale(0.98); }
+.kpi-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.kpi-btn-secondary {
+  background: transparent;
+  color: var(--kpi-text);
+  border-color: var(--kpi-border);
+}
+.kpi-btn-secondary:hover:not(:disabled) { background: var(--kpi-bg); }
+.kpi-btn:focus-visible,
+.kpi-input:focus-visible,
+.kpi-chip:focus-visible { outline: 3px solid var(--kpi-focus); outline-offset: 2px; }
+.kpi-error { color: var(--kpi-danger-text); font-weight: 600; }
+.kpi-chip {
+  min-height: 36px;
+  padding: 0.25rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--kpi-border);
+  background: var(--kpi-card);
+  color: var(--kpi-text);
+  cursor: pointer;
+}
+.kpi-chip[aria-pressed="true"] {
+  background: var(--kpi-btn-bg);
+  color: var(--kpi-on-primary);
+  border-color: transparent;
+}
+.kpi-badge {
+  display: inline-block;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  background: var(--kpi-accent-soft);
+  color: var(--kpi-accent-text);
+  border: 1px solid var(--kpi-accent);
+  font-weight: 700;
+  animation: kpi-pop 0.5s ease;
+}
+.kpi-ring-fg { transition: stroke-dashoffset 0.6s ease; }
+
+@keyframes kpi-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kpi-badge, .kpi-btn, .kpi-ring-fg { animation: none !important; transition: none !important; }
+}

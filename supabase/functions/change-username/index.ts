@@ -1,65 +1,48 @@
-// YÊU CẦU (KPI2): đổi tên đăng nhập, cập nhật email giả của auth và profiles.username, kiểm tra trùng. KPI2-MARK:22
-import {
-  corsHeaders,
-  json,
-  readBody,
-  makeAdminClient,
-  getCaller,
-  normalizeUsername,
-  toFakeEmail,
-  PROFILE_TABLE,
-  PROFILE_ID_COL,
-} from "../_shared/common.ts";
+(trống, file mới)
 
-Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return json({ ok: false, message: "Phương thức không hợp lệ" }, 405);
+THAY BẰNG:
 
+```ts
+// YÊU CẦU (KPI2): đổi tên đăng nhập, cập nhật cả email giả của auth và profiles.username. KPI2-MARK:22
+import { adminClient, getCaller, json, normalizeUsername, preflight, readBody, usernameToEmail } from "../_shared/common.ts";
+
+Deno.serve(async (req) => {
+  const pre = preflight(req);
+  if (pre) return pre;
   const body = await readBody(req);
   if (body.ping === true) return json({ ok: true, fn: "change-username" });
+  if (req.method !== "POST") return json({ ok: false, code: "method_not_allowed" }, 405);
 
   try {
-    const admin = makeAdminClient();
+    const admin = adminClient();
     const caller = await getCaller(req, admin);
-    if (!caller) return json({ ok: false, message: "Chưa đăng nhập" }, 401);
+    if (!caller) return json({ ok: false, code: "unauthorized" }, 401);
 
-    const newName = normalizeUsername(body.new_username);
-    if (!newName) {
-      return json({ ok: false, message: "Tên đăng nhập 3–30 ký tự, chỉ gồm chữ thường không dấu, số, dấu chấm, gạch dưới, gạch ngang" }, 400);
-    }
-    if (newName === "admin" && caller.role !== "admin") {
-      return json({ ok: false, message: "Tên đăng nhập này đã được dùng" }, 409);
+    const next = normalizeUsername(body.username);
+    if (!next) {
+      return json({ ok: false, code: "invalid_username", message: "Tên đăng nhập gồm 3–30 ký tự: chữ không dấu, số, dấu chấm, gạch dưới, gạch ngang" }, 400);
     }
 
-    const { data: dup } = await admin
-      .from(PROFILE_TABLE)
-      .select(PROFILE_ID_COL)
-      .eq("username", newName)
-      .neq(PROFILE_ID_COL, caller.id)
-      .maybeSingle();
-    if (dup) return json({ ok: false, message: "Tên đăng nhập này đã được dùng" }, 409);
+    const { data: me } = await admin.from("profiles").select("username").eq("id", caller.id).maybeSingle();
+    const old = me?.username ? String(me.username) : null;
+    if (old === next) return json({ ok: true, username: next });
 
-    const { data: cur } = await admin.auth.admin.getUserById(caller.id);
-    const oldEmail = cur?.user?.email ?? null;
+    const { data: taken } = await admin.from("profiles").select("id").eq("username", next).neq("id", caller.id).maybeSingle();
+    if (taken) return json({ ok: false, code: "taken", message: "Tên đăng nhập đã có người dùng" }, 409);
 
-    const { error: aErr } = await admin.auth.admin.updateUserById(caller.id, {
-      email: toFakeEmail(newName),
+    const { error: eErr } = await admin.auth.admin.updateUserById(caller.id, {
+      email: usernameToEmail(next),
       email_confirm: true,
-      user_metadata: { username: newName },
     });
-    if (aErr) return json({ ok: false, message: "Không đổi được tên đăng nhập (có thể đã được dùng)" }, 409);
+    if (eErr) return json({ ok: false, code: "update_failed" }, 500);
 
-    const { error: pErr } = await admin
-      .from(PROFILE_TABLE)
-      .update({ username: newName })
-      .eq(PROFILE_ID_COL, caller.id);
+    const { error: pErr } = await admin.from("profiles").update({ username: next }).eq("id", caller.id);
     if (pErr) {
-      if (oldEmail) await admin.auth.admin.updateUserById(caller.id, { email: oldEmail, email_confirm: true });
-      return json({ ok: false, message: "Không cập nhật được hồ sơ, đã hoàn tác" }, 500);
+      if (old) await admin.auth.admin.updateUserById(caller.id, { email: usernameToEmail(old), email_confirm: true });
+      return json({ ok: false, code: "profile_failed" }, 500);
     }
-
-    return json({ ok: true, username: newName });
-  } catch (_e) {
-    return json({ ok: false, message: "Lỗi hệ thống" }, 500);
+    return json({ ok: true, username: next });
+  } catch {
+    return json({ ok: false, code: "server_error" }, 500);
   }
 });

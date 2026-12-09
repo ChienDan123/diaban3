@@ -1,61 +1,140 @@
-// YÊU CẦU (NC): biểu mẫu đăng nhập bằng tên đăng nhập và mật khẩu NC-MARK:23
-import { useState } from 'react';
-import { useAuth } from '../context/AuthContext.jsx';
-// YÊU CẦU (KPI2): lựa chọn ghi nhớ đăng nhập KPI2-MARK:36
-import { setRemember } from '../lib/sessionStore.js';
+Dán thành file mới. `onSubmit({username, password})` phải trả `{ok:true}`, `{ok:false}` hoặc `{ok:false, network:true}`. Lỗi mạng không bị tính vào 5 lần sai. Khi nối ở bước D sẽ truyền hàm đăng nhập thật.
 
-const FIELD = 'mt-1 min-h-touch w-full rounded-xl border border-slate-300 px-3 dark:border-slate-600 dark:bg-slate-900';
+```jsx
+// YÊU CẦU (KPI2): Biểu mẫu đăng nhập, ẩn/hiện mật khẩu, ghi nhớ, khóa 5 phút sau 5 lần sai KPI2-MARK:32
+import { useEffect, useState } from 'react';
+import {
+  AUTH_MESSAGES, validateUsername, registerFailure, resetGuard, getLockRemainingMs,
+  loadGuard, saveGuard, loadRemembered, saveRemembered, clearRemembered, safeLocalStorage,
+} from '../lib/authUtils.js';
 
-export default function LoginForm() {
-  const { signInPassword } = useAuth();
-  const [username, setUsername] = useState('');
+function formatRemain(ms) {
+  const s = Math.ceil(ms / 1000);
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export default function LoginForm({ onSubmit, googleEnabled = false, onGoogle, title = 'Quản lý đầu việc', storage }) {
+  const store = storage === undefined ? safeLocalStorage() : storage;
+  const [username, setUsername] = useState(() => loadRemembered(store));
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  // YÊU CẦU (KPI2): nút hiện/ẩn mật khẩu KPI2-MARK:37
   const [show, setShow] = useState(false);
-  // YÊU CẦU (KPI2): mặc định ghi nhớ KPI2-MARK:36
-  const [remember, setRememberChecked] = useState(true);
+  const [remember, setRemember] = useState(() => !!loadRemembered(store));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [guard, setGuard] = useState(() => loadGuard(store));
+  const [now, setNow] = useState(Date.now());
 
-  const submit = async (e) => {
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  const remainMs = getLockRemainingMs(guard, now);
+  const locked = remainMs > 0;
+
+  function fail() {
+    const t = Date.now();
+    const g = registerFailure(guard, t);
+    setGuard(g);
+    saveGuard(store, g);
+    setError(getLockRemainingMs(g, t) > 0 ? 'Đã nhập sai 5 lần. Vui lòng thử lại sau 5 phút.' : AUTH_MESSAGES.badLogin);
+  }
+
+  async function handleSubmit(e) {
     e.preventDefault();
+    if (busy || locked) return;
     setError('');
-    setBusy(true);
-    try {
-      // YÊU CẦU (KPI2): ghi lựa chọn trước khi tạo phiên KPI2-MARK:36
-      setRemember(remember);
-      await signInPassword(username, password);
-    } catch (err) {
-      // YÊU CẦU (KPI2): cùng câu báo lỗi chung KPI2-MARK:36
-      setError(err.message || 'Tên đăng nhập hoặc mật khẩu không đúng');
-    } finally {
-      setBusy(false);
+    if (!username.trim() || !password) {
+      setError('Vui lòng nhập đủ tên đăng nhập và mật khẩu');
+      return;
     }
-  };
+    const check = validateUsername(username);
+    if (!check.ok) {
+      fail();
+      return;
+    }
+    setBusy(true);
+    let result;
+    try {
+      result = await onSubmit({ username: check.value, password });
+    } catch {
+      result = { ok: false, network: true };
+    }
+    setBusy(false);
+    if (result && result.ok) {
+      const g = resetGuard();
+      setGuard(g);
+      saveGuard(store, g);
+      if (remember) saveRemembered(store, check.value);
+      else clearRemembered(store);
+      return;
+    }
+    if (result && result.network) {
+      setError('Không kết nối được máy chủ, vui lòng thử lại.');
+      return;
+    }
+    fail();
+  }
 
   return (
-    <form onSubmit={submit} className="mt-4 space-y-3 text-sm">
-      <label className="block">{'Tên đăng nhập'}
-        <input className={FIELD} autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />
-      </label>
-      {/* YÊU CẦU (KPI2): nút hiện/ẩn mật khẩu, cao tối thiểu 44px KPI2-MARK:38 */}
-      <label className="block">{'Mật khẩu'}
-        <span className="relative mt-1 block">
-          <input type={show ? 'text' : 'password'} className={`${FIELD} !mt-0 pr-24`} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-          <button type="button" onClick={() => setShow((v) => !v)} aria-pressed={show} className="absolute inset-y-0 right-1 min-h-touch rounded-lg px-3 text-brand-700 underline dark:text-brand-200">
-            {show ? 'Ẩn' : 'Hiện'}
+    <div className="min-h-screen flex items-center justify-center p-4" style={{ background: 'var(--kpi-bg)' }}>
+      <div className="kpi-card w-full max-w-md p-6 md:p-8">
+        <div className="kpi-banner rounded-lg p-4 mb-6">
+          <h1 className="text-2xl font-bold">{title}</h1>
+          <p className="mt-1">Đăng nhập để tiếp tục</p>
+        </div>
+        <form onSubmit={handleSubmit} noValidate>
+          <label className="kpi-label" htmlFor="kpi-username">Tên đăng nhập</label>
+          <input
+            id="kpi-username"
+            className="kpi-input mb-4"
+            autoComplete="username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            disabled={busy}
+          />
+          <label className="kpi-label" htmlFor="kpi-password">Mật khẩu</label>
+          <div className="flex gap-2 mb-4">
+            <input
+              id="kpi-password"
+              className="kpi-input"
+              type={show ? 'text' : 'password'}
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={busy}
+            />
+            <button
+              type="button"
+              className="kpi-btn kpi-btn-secondary"
+              aria-pressed={show}
+              onClick={() => setShow((v) => !v)}
+            >
+              {show ? 'Ẩn' : 'Hiện'}
+            </button>
+          </div>
+          <label className="flex items-center gap-2 mb-4 cursor-pointer">
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+            <span>Ghi nhớ trên máy này</span>
+          </label>
+          {locked && (
+            <p role="alert" className="kpi-error mb-3">
+              Tài khoản tạm khóa, thử lại sau {formatRemain(remainMs)}.
+            </p>
+          )}
+          {!locked && error && (
+            <p role="alert" className="kpi-error mb-3">{error}</p>
+          )}
+          <button type="submit" className="kpi-btn w-full" disabled={busy || locked}>
+            {busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
           </button>
-        </span>
-      </label>
-      {/* YÊU CẦU (KPI2): ô ghi nhớ KPI2-MARK:36 */}
-      <label className="flex min-h-touch items-center gap-2">
-        <input type="checkbox" className="h-5 w-5" checked={remember} onChange={(e) => setRememberChecked(e.target.checked)} />
-        <span>{'Ghi nhớ trên máy này'}</span>
-      </label>
-      {error ? <p role="alert" className="text-rose-700 dark:text-rose-300">{error}</p> : null}
-      <button type="submit" disabled={busy} className="min-h-touch w-full rounded-xl bg-brand-700 px-4 font-medium text-white disabled:opacity-60">
-        {busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
-      </button>
-    </form>
+        </form>
+        {googleEnabled && typeof onGoogle === 'function' && (
+          <button type="button" className="kpi-btn kpi-btn-secondary w-full mt-3" onClick={onGoogle}>
+            Đăng nhập bằng Google
+          </button>
+        )}
+      </div>
+    </div>
   );
 }

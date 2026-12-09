@@ -46,15 +46,18 @@ export async function callAdmin(action, payload = {}) {
 export async function changeUsername(username) {
   const sb = await getSupabase();
   if (!sb) throw new Error('Chưa cấu hình máy chủ.');
-  const { data, error } = await sb.functions.invoke('change-username', { body: { username } });
+  // YÊU CẦU (KPI2): Edge Function đọc body.new_username và trả message khi lỗi. KPI2-MARK:37
+  const { data, error } = await sb.functions.invoke('change-username', { body: { new_username: username } });
   if (error) {
-    let code = '';
+    let message = '';
+    let status = 0;
     try {
-      code = (await error.context.json()).error;
+      status = error.context.status;
+      message = (await error.context.json()).message || '';
     } catch (e) {}
-    if (code === 'username_taken') throw new Error('Tên đăng nhập đã tồn tại.');
-    if (code === 'invalid_username') throw new Error('Tên đăng nhập 3–30 ký tự: chữ không dấu, số, dấu chấm, gạch dưới.');
-    throw new Error('Không đổi được tên đăng nhập.');
+    if (status === 409) throw new Error('Tên đăng nhập đã tồn tại.');
+    if (status === 400) throw new Error('Tên đăng nhập 3–30 ký tự: chữ không dấu, số, dấu chấm, gạch dưới.');
+    throw new Error(message || 'Không đổi được tên đăng nhập.');
   }
   return data;
 }

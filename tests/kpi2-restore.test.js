@@ -56,11 +56,14 @@ test('bootstrap-admin và admin-manage-user dùng profileRow/roleFields và is_a
   assert.doesNotMatch(fn('admin-manage-user'), /caller\.role/);
 });
 
-test('change-username cập nhật cả email và khôi phục email cũ khi lỗi', () => {
+// YÊU CẦU (KPI2): change-username chỉ đổi profiles.username theo thiết kế đã xác nhận (email đăng nhập là mã tài khoản, không đổi). KPI2-MARK:18
+test('change-username chỉ đổi profiles.username, đọc new_username, trả message khi lỗi', () => {
   const src = fn('change-username');
   assert.ok(!src.includes(FENCE));
-  assert.match(src, /update\(\{ username: newName, email: usernameToEmail\(newName\) \}\)/);
-  assert.match(src, /oldEmail \?\? usernameToEmail\(oldName\)/);
+  assert.match(src, /\.update\(\{ username: newName \}\)/);
+  assert.match(src, /body\.new_username/);
+  assert.ok(!src.includes('updateUserById'));
+  assert.match(src, /message:/);
 });
 
 test('hướng dẫn: bắt đầu bằng chú thích, đủ Bước 9 và mục bổ sung, không lộ mật khẩu', () => {
