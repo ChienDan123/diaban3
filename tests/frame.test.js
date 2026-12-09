@@ -16,7 +16,12 @@ test('main.jsx dùng HashRouter và render App', () => {
 test('App.jsx khai báo đủ route chính', () => {
   const s = read('src/App.jsx');
   for (const p of ['/login', '/pending', '/today', '/tasks', '/catalog', '/scores', '/me', '/team']) {
-    assert.ok(s.includes(`"${p}"`) || s.includes(`'${p}'`), `thiếu route ${p}`);
+    // YÊU CẦU (KPI2): App.jsx dùng route lồng nhau viết tương đối (path="tasks"), nên nhận cả dạng tuyệt đối lẫn tương đối. KPI2-MARK:37
+    const rel = p.replace(/^\//, '');
+    assert.ok(
+      s.includes(`"${p}"`) || s.includes(`'${p}'`) || s.includes(`path="${rel}"`) || s.includes(`path='${rel}'`),
+      `thiếu route ${p}`
+    );
   }
 });
 
