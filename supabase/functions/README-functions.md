@@ -1,7 +1,3 @@
-(không có, file mới)
-
-THAY BẰNG:
-```markdown
 <!-- YÊU CẦU (KPI2): hướng dẫn Edge Function và Secret. KPI2-MARK:24 -->
 # Edge Function: hướng dẫn triển khai
 
