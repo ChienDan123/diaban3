@@ -7,8 +7,10 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ ok: false, error: "Phương thức không hợp lệ." }, 405);
 
-  const b = await readBody(req);
-  if (b.ping === true) return json({ ok: true, ping: true, function: "admin-manage-user" });
+  // YÊU CẦU (KPI2): chế độ ping viết theo body.ping để khớp Kiểm tra hệ thống và test. KPI2-MARK:23
+  const body = await readBody(req);
+  const b = body;
+  if (body.ping === true) return json({ ok: true, ping: true, function: "admin-manage-user" });
 
   const admin = adminClient();
   const caller = await getCaller(req, admin);

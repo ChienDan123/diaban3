@@ -92,6 +92,19 @@ export function distributeQuota(input) {
   const futureRemaining = Math.max(0, remainingStart - contributed);
   const futurePlan = splitEven(futureRemaining, future.length);
 
+  // YÊU CẦU (KPI2): lịch từng ngày {date, qty}; chưa báo cáo hôm nay thì chia đều từ đầu ngày nên tổng đúng chỉ tiêu. KPI2-MARK:10
+  const reportedNew = inp.todayReported === undefined || inp.todayReported === null ? doneToday > 0 : !!inp.todayReported;
+  let schedule = [];
+  if (todayIsWork && reportedNew) {
+    const rest = splitEven(Math.max(0, remainingStart - doneToday), future.length);
+    schedule = [{ date: today, qty: doneToday, isToday: true }, ...future.map((d, i) => ({ date: d, qty: rest[i], isToday: false }))];
+  } else if (todayIsWork) {
+    const whole = splitEven(Math.max(0, remainingStart), days.length);
+    schedule = days.map((d, i) => ({ date: d, qty: whole[i], isToday: i === 0 }));
+  } else {
+    schedule = future.map((d, i) => ({ date: d, qty: futurePlan[i], isToday: false }));
+  }
+
   const rows = [];
   if (todayIsWork) rows.push({ date: today, planned: todayNeed, done: doneToday, isToday: true, week: weekStart(today) });
   future.forEach((d, i) => rows.push({ date: d, planned: futurePlan[i], done: 0, isToday: false, week: weekStart(d) }));
@@ -129,15 +142,23 @@ export function distributeQuota(input) {
     todayLeft: Math.max(0, todayNeed - doneToday),
     nextDayNeed: future.length ? futurePlan[0] : 0,
     days: rows, weeks, status,
+    schedule, todayReported: reportedNew,
   };
   result.message = encourage(result);
   return result;
 }
 
 // Kế hoạch tuần: tuần này làm với N đối tượng thì chỉ tiêu tuần = N, cùng thuật toán.
+// YÊU CẦU (KPI2): kế hoạch tuần nhận thêm count và weekOf (tự lấy ngày làm việc Thứ Hai đến Chủ nhật, bỏ ngày nghỉ). KPI2-MARK:10
 export function distributeWeek(input) {
   const i = input || {};
-  return distributeQuota({ ...i, target: i.target !== undefined ? i.target : i.objects });
+  const target = i.target !== undefined ? i.target : (i.objects !== undefined ? i.objects : i.count);
+  let workDays = i.workDays;
+  if (!Array.isArray(workDays) && i.weekOf) {
+    const ws = weekStart(i.weekOf);
+    workDays = ws ? workdaysBetween(ws, addDays(ws, 6), { saturday: i.saturday, weekdays: i.weekdays, holidays: i.holidays }) : [];
+  }
+  return distributeQuota({ ...i, target, workDays });
 }
 
 // Câu thông báo thân thiện (tiếng Việt, từ ngữ hành chính trung tính)
@@ -152,4 +173,24 @@ export function encourage(r) {
   if (r.todayNeed > 0 && r.dayEnded) return 'Ngày mai cần ' + r.nextDayNeed + ' để bù.';
   if (r.todayNeed > 0) return 'Hôm nay còn ' + r.todayLeft + ' nữa là đủ chỉ tiêu.';
   return 'Hôm nay không có chỉ tiêu. Ngày làm việc kế tiếp cần ' + r.nextDayNeed + '.';
+}
+
+// YÊU CẦU (KPI2): tên gọi khác của workdaysBetween và weekStart cho nơi đang gọi; buildMessage dựa trên todayReported. KPI2-MARK:10
+export function listWorkDays(start, end, opts) {
+  return workdaysBetween(start, end, opts);
+}
+
+export function weekStartOf(s) {
+  return weekStart(s);
+}
+
+export function buildMessage(r) {
+  if (!r) return '';
+  if (r.status === 'overdue') return 'Đã quá hạn, còn thiếu ' + r.shortfall + '. Hãy ưu tiên hoàn tất phần còn lại.';
+  if (r.status === 'done') return r.over > 0 ? 'Đã hoàn thành chỉ tiêu, vượt ' + r.over + '. Làm tốt lắm!' : 'Đã hoàn thành chỉ tiêu. Làm tốt lắm!';
+  if (!(r.todayNeed > 0)) return 'Hôm nay không có chỉ tiêu. Ngày làm việc kế tiếp cần ' + r.nextDayNeed + '.';
+  if (!r.todayReported) return 'Hôm nay cần ' + r.todayNeed + '.';
+  if (r.todayDone > r.todayNeed) return 'Vượt ' + (r.todayDone - r.todayNeed) + ', ngày mai nhẹ hơn.';
+  if (r.todayDone === r.todayNeed) return 'Đủ chỉ tiêu hôm nay. Giữ vững nhịp độ!';
+  return 'Ngày mai cần ' + r.nextDayNeed + ' để bù.';
 }

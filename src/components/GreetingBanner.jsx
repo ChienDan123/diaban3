@@ -1,4 +1,4 @@
-Dán thành file mới.
+//Dán thành file mới.
 
 ```jsx
 // YÊU CẦU (KPI2): Dải tiêu đề chuyển sắc xanh lá kèm lời chào theo giờ KPI2-MARK:62

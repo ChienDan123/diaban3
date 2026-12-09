@@ -18,7 +18,8 @@ Deno.serve(async (req) => {
   const { count, error: cErr } = await admin
     .from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin");
   if (cErr) return json({ ok: false, error: "Không đọc được bảng profiles. Hãy chạy migration trước." }, 500);
-  if ((count ?? 0) > 0) return json({ ok: false, error: "Đã có tài khoản admin. Hàm này chỉ chạy một lần." }, 409);
+  // YÊU CẦU (KPI2): trả mã already_bootstrapped khi đã có admin để giao diện nhận biết. KPI2-MARK:21
+  if ((count ?? 0) > 0) return json({ ok: false, code: "already_bootstrapped", error: "Đã có tài khoản admin. Hàm này chỉ chạy một lần." }, 409);
 
   const { data: created, error: uErr } = await admin.auth.admin.createUser({
     email: usernameToEmail("admin"),

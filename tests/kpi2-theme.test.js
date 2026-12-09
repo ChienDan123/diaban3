@@ -7,6 +7,12 @@ const get = (re) => {
   const m = re.exec(text);
   return m ? m[1].toUpperCase() : null;
 };
+// YÊU CẦU (KPI2): các mức 500/700/900/hover phải đọc trong khối brand, không lấy nhầm khối slate đứng trước. KPI2-MARK:62
+const brandBlock = (/brand:\s*\{([^}]*)\}/.exec(text) || [])[1] || '';
+const getB = (re) => {
+  const m = re.exec(brandBlock);
+  return m ? m[1].toUpperCase() : null;
+};
 const T = {
   ivory: get(/ivory:\s*'(#[0-9a-fA-F]{6})'/),
   ink: get(/ink:\s*'(#[0-9a-fA-F]{6})'/),
@@ -15,10 +21,10 @@ const T = {
   gold: get(/gold:\s*'(#[0-9a-fA-F]{6})'/),
   danger: get(/danger:\s*'(#[0-9a-fA-F]{6})'/),
   soon: get(/soon:\s*'(#[0-9a-fA-F]{6})'/),
-  b500: get(/500:\s*'(#[0-9a-fA-F]{6})'/),
-  b700: get(/700:\s*'(#[0-9a-fA-F]{6})'/),
-  b900: get(/900:\s*'(#[0-9a-fA-F]{6})'/),
-  hover: get(/hover:\s*'(#[0-9a-fA-F]{6})'/),
+  b500: getB(/500:\s*'(#[0-9a-fA-F]{6})'/),
+  b700: getB(/700:\s*'(#[0-9a-fA-F]{6})'/),
+  b900: getB(/900:\s*'(#[0-9a-fA-F]{6})'/),
+  hover: getB(/hover:\s*'(#[0-9a-fA-F]{6})'/),
 };
 
 function lum(hex) {
