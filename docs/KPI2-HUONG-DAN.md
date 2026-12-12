@@ -1,8 +1,3 @@
-(file mới, không có đoạn cũ)
-
-THAY BẰNG:
-
-````md
 <!-- YÊU CẦU (KPI2): hướng dẫn thiết lập đăng nhập, Edge Function, kiểm tra hệ thống. KPI2-MARK:70 -->
 # Hướng dẫn thiết lập KPI2
 

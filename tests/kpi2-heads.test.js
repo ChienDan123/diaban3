@@ -52,12 +52,27 @@ t('mã bước trong hướng dẫn khớp trường step của healthCheck.js',
   }
 });
 
-t('ba Edge Function trả ok và ping ở chế độ ping', () => {
+// YÊU CẦU (KPI2): ping nằm trong serveFn của common.ts và chạy trước khi kiểm quyền; mỗi index.ts chỉ cần dùng serveFn. KPI2-MARK:25
+t('ba Edge Function ping qua serveFn của common.ts, trả ok và ping trước khi kiểm quyền', () => {
+  const common = read('supabase/functions/_shared/common.ts');
+  assert.ok(common.includes('body.ping === true'), 'common.ts thiếu chế độ ping');
+  assert.ok(common.includes('ok: true, ping: true'), 'common.ts ping chưa trả ok: true, ping: true');
+  assert.ok(common.indexOf('body.ping === true') < common.indexOf('await run(body'), 'ping phải chạy trước run()');
   for (const fn of FUNCS) {
     const src = read('supabase/functions/' + fn + '/index.ts');
-    assert.ok(src.includes('body.ping === true'), fn + ' thiếu chế độ ping');
-    assert.ok(src.includes('ok: true, ping: true'), fn + ' ping chưa trả ping: true');
+    assert.ok(src.includes('serveFn("' + fn + '"'), fn + ' không dùng serveFn nên không có ping');
   }
+});
+
+// YÊU CẦU (KPI2): admin-manage-user nhận đúng tên trường mà AdminUsers.jsx đang gửi và trả locked. KPI2-MARK:23
+t('admin-manage-user nhận user_id, password, lock/unlock và trả locked', () => {
+  const src = read('supabase/functions/admin-manage-user/index.ts');
+  assert.ok(src.includes('body.user_id'), 'thiếu user_id');
+  assert.ok(src.includes('body.password'), 'thiếu password cho reset_password');
+  assert.ok(/rawAction === "lock" \|\| rawAction === "unlock"/.test(src), 'thiếu lock/unlock');
+  assert.ok(src.includes('locked: b || p.disabled === true'), 'thiếu trường locked');
+  assert.ok(src.includes('body.userId'), 'phải giữ tên cũ userId');
+  assert.ok(src.includes('body.newPassword'), 'phải giữ tên cũ newPassword');
 });
 
 t('bootstrap-admin trả mã already_bootstrapped khi đã có admin', () => {

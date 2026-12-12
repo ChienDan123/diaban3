@@ -7,10 +7,12 @@ import { join } from 'node:path';
 const root = process.cwd();
 const read = (p) => readFileSync(join(root, p), 'utf8');
 
-test('main.jsx dùng HashRouter và render App', () => {
+// YÊU CẦU (KPI2): điểm vào hiện là main.jsx với cổng đăng nhập Gate, không còn render App. KPI2-MARK:37
+test('main.jsx dùng HashRouter, AuthProvider và cổng đăng nhập', () => {
   const s = read('src/main.jsx');
   assert.match(s, /HashRouter/);
-  assert.match(s, /<App\s*\/>/);
+  assert.match(s, /<AuthProvider>\s*<Gate \/>/);
+  assert.match(s, /gateState\(/);
 });
 
 test('App.jsx khai báo đủ route chính', () => {

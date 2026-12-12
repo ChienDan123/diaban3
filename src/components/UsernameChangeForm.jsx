@@ -1,6 +1,3 @@
-Dán thành file mới. `onSubmit(tenMoi)` sẽ gọi Edge Function `change-username` ở bước nối D.
-
-```jsx
 // YÊU CẦU (KPI2): Biểu mẫu đổi tên đăng nhập ở trang Tôi KPI2-MARK:34
 import { useState } from 'react';
 import { validateUsername, normalizeUsername } from '../lib/authUtils.js';
@@ -49,7 +46,8 @@ export default function UsernameChangeForm({ currentUsername, onSubmit, onDone }
         value={value}
         onChange={(e) => setValue(e.target.value)}
       />
-      <p className="mb-3">3–30 ký tự: chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang.</p>
+      {/* YÊU CẦU (KPI2): khớp máy chủ, không có gạch ngang KPI2-MARK:38 */}
+      <p className="mb-3">{'3–30 ký tự: chữ thường không dấu, số, dấu chấm hoặc gạch dưới.'}</p>
       {value && !check.ok && <p role="alert" className="kpi-error mb-3">{check.error}</p>}
       {error && <p role="alert" className="kpi-error mb-3">{error}</p>}
       {done && <p role="status" className="mb-3">Đã đổi tên đăng nhập thành công.</p>}

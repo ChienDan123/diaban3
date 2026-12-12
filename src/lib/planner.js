@@ -1,8 +1,3 @@
-(file mới, không có đoạn cũ)
-
-THAY BẰNG:
-
-```js
 // YÊU CẦU (KPI2): hàm thuần chia chỉ tiêu theo ngày làm việc, không phụ thuộc React/Supabase. KPI2-MARK:10
 const DAY_MS = 86400000;
 
@@ -31,6 +26,11 @@ export function listWorkDays(start, end, opts = {}) {
   return out;
 }
 
+// YÊU CẦU (KPI2): cộng hoặc trừ n ngày cho chuỗi YYYY-MM-DD. KPI2-MARK:12
+export function addDays(dateStr, n) {
+  return fmtDate(new Date(parseDate(dateStr).getTime() + (Number(n) || 0) * DAY_MS));
+}
+
 // Chia đều total cho n ngày: base = floor(total/n), phần dư cộng 1 cho các ngày ĐẦU.
 export function splitEven(total, n) {
   const days = Math.max(0, Math.floor(Number(n)) || 0);
@@ -50,7 +50,8 @@ export function weekStartOf(dateStr) {
 
 // input: { target, workDays[], date?, doneBefore, doneToday, reported? }
 //  - workDays: ngày làm việc từ ngày xét đến hạn cuối (đã loại ngày nghỉ).
-//  - date: ngày xét (mặc định ngày đầu của workDays).
+//  - date hoặc today: ngày xét (mặc định ngày đầu của workDays).
+//  - schedule trả về [{ date, qty }]; hôm nay đã báo cáo thì qty là số đã làm.
 //  - doneBefore: tổng đã làm tới hết ngày hôm trước; doneToday: đã làm hôm nay.
 //  - reported: đã báo cáo/chốt hôm nay (mặc định: doneToday > 0). Nếu true thì hôm nay cố định,
 //    các ngày còn lại chia lại từ phần còn lại; nếu false thì chia đều cho cả hôm nay.
@@ -59,7 +60,7 @@ export function distributeQuota(input = {}) {
   const doneBefore = Math.max(0, Number(input.doneBefore) || 0);
   const doneToday = Math.max(0, Number(input.doneToday) || 0);
   const all = (Array.isArray(input.workDays) ? [...input.workDays] : []).sort();
-  const date = input.date || all[0] || null;
+  const date = input.date || input.today || all[0] || null;
   const days = date ? all.filter((d) => d >= date) : all;
   const todayIsWork = !!date && days.length > 0 && days[0] === date;
   const reported = input.reported === undefined ? doneToday > 0 : !!input.reported;
@@ -117,5 +118,39 @@ export function distributeQuota(input = {}) {
     remaining: Math.max(0, remaining), over, shortfall,
     workDaysLeft, todayNeed, todayDone: doneToday, todayLeft, todayOver, nextDayNeed,
     days: rows, weeks: [...weekMap.values()], status,
+    schedule: rows.map((r) => ({ date: r.date, qty: r.isToday && reported ? doneToday : r.planned })),
   };
+}
+
+// YÊU CẦU (KPI2): chia chỉ tiêu trong một tuần, bỏ ngày nghỉ. Còn ngày để làm bù thì vẫn là đúng tiến độ. KPI2-MARK:12
+export function distributeWeek(input = {}) {
+  const weekStart = weekStartOf(input.weekOf || input.today);
+  const workDays = listWorkDays(weekStart, addDays(weekStart, 6), {
+    holidays: input.holidays,
+    workWeekdays: input.workWeekdays,
+  });
+  const r = distributeQuota({
+    target: input.count,
+    workDays,
+    today: input.today || weekStart,
+    doneBefore: input.doneBefore,
+    doneToday: input.doneToday,
+    reported: input.todayReported,
+  });
+  return { ...r, weekStart, status: r.status === 'behind' ? 'on_track' : r.status };
+}
+
+// YÊU CẦU (KPI2): câu nhắc ngắn từ kết quả chia chỉ tiêu. KPI2-MARK:12
+export function buildMessage(r) {
+  if (!r) return '';
+  if (r.status === 'done') {
+    return r.over > 0 ? `Đã hoàn thành chỉ tiêu, vượt ${r.over}.` : 'Đã hoàn thành chỉ tiêu.';
+  }
+  if (r.status === 'overdue') return `Đã hết ngày làm việc, còn thiếu ${r.shortfall}.`;
+  if (r.status === 'ahead') return `Hôm nay làm vượt ${r.todayOver}, kế hoạch từ ngày mai nhẹ hơn.`;
+  if (r.todayDone > 0 || r.status === 'behind') {
+    return `Hôm nay đã làm ${r.todayDone}/${r.todayNeed}. Ngày mai cần ${r.nextDayNeed}.`;
+  }
+  if (r.todayNeed === 0) return 'Hôm nay không có chỉ tiêu.';
+  return `Hôm nay cần ${r.todayNeed}.`;
 }

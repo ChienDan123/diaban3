@@ -26,9 +26,29 @@ const FILES = [
   'tests/stats.test.js',
 ];
 
+// YÊU CẦU (KPI2): quét cả dự án thay vì danh sách cố định để không sót file. KPI2-MARK:19
+const SCAN_DIRS = ['src', 'tests', 'scripts', 'supabase', 'docs'];
+const SCAN_EXT = new Set(['.js', '.jsx', '.mjs', '.ts', '.tsx', '.md', '.sql', '.css']);
+const SKIP = new Set(['node_modules', '.git', 'dist', 'dev-dist', '.sao-luu-dau-thua', '.sao-luu-dau-thua-clean']);
+function collect() {
+  const out = new Set(FILES);
+  const walk = (dir) => {
+    if (!fs.existsSync(dir)) return;
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name).split(path.sep).join('/');
+      if (e.isDirectory()) { if (!SKIP.has(e.name)) walk(p); }
+      else if (SCAN_EXT.has(path.extname(e.name))) out.add(p);
+    }
+  };
+  SCAN_DIRS.forEach(walk);
+  return [...out];
+}
+
 const MARKER = /^\s*(\/\/|<!--|--|\/\*)\s*YÊU CẦU\s*\([A-Z0-9]+\):/;
-const JUNK_BEFORE = /^\s*(Dán thành file mới|\(trống,?\s*file mới\)|\(để trống,?\s*file mới\)|THAY BẰNG:|TÌM:|HÀM MỚI|FILE MỚI|`{3,}\w*|)\s*$/;
-const JUNK_AFTER = /^\s*(HOÀN TÁC:|`{3,}|)\s*$/;
+// YÊU CẦU (KPI2): nhận đủ các dạng chữ thừa thật: "Dán thành file mới ...", "(file mới, ...)", "(trống, ...)". KPI2-MARK:19
+const JUNK_BEFORE = /^\s*(Dán thành file mới.*|\((?:file mới|trống|để trống)[^)]*\)|THAY BẰNG:|TÌM:|HÀM MỚI|FILE MỚI|`{3,}[\w-]*|)\s*$/;
+// YÊU CẦU (KPI2): đuôi file dán nhầm có thể là "HOÀN TÁC: <chữ>", không chỉ "HOÀN TÁC:" trống. KPI2-MARK:28
+const JUNK_AFTER = /^\s*(HOÀN TÁC:.*|`{3,}|)\s*$/;
 
 export function cleanFile(input) {
   const crlf = /\r\n/.test(input);
@@ -53,7 +73,7 @@ const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve
 if (isMain) {
   const write = process.argv.includes('--ghi');
   let n = 0;
-  for (const f of FILES) {
+  for (const f of collect()) {
     if (!fs.existsSync(f)) { console.log('[BỎ QUA] ' + f + ' — không có file'); continue; }
     const cur = fs.readFileSync(f, 'utf8');
     const r = cleanFile(cur);

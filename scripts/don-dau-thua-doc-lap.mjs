@@ -1,8 +1,3 @@
-(trống, file mới)
-
-THAY BẰNG:
-
-```js
 // YÊU CẦU (KPI2): dọn chữ thừa ở đầu file, tự đứng một mình, không phụ thuộc file khác. KPI2-MARK:19
 import fs from 'node:fs';
 import path from 'node:path';

@@ -1,12 +1,11 @@
-Dán thành file mới. `onSubmit({username, password})` phải trả `{ok:true}`, `{ok:false}` hoặc `{ok:false, network:true}`. Lỗi mạng không bị tính vào 5 lần sai. Khi nối ở bước D sẽ truyền hàm đăng nhập thật.
-
-```jsx
 // YÊU CẦU (KPI2): Biểu mẫu đăng nhập, ẩn/hiện mật khẩu, ghi nhớ, khóa 5 phút sau 5 lần sai KPI2-MARK:32
 import { useEffect, useState } from 'react';
 import {
   AUTH_MESSAGES, validateUsername, registerFailure, resetGuard, getLockRemainingMs,
   loadGuard, saveGuard, loadRemembered, saveRemembered, clearRemembered, safeLocalStorage,
 } from '../lib/authUtils.js';
+// YÊU CẦU (KPI2): ô "Ghi nhớ trên máy này" quyết định nơi lưu phiên đăng nhập. KPI2-MARK:36
+import { setRemember } from '../lib/sessionStore.js';
 
 function formatRemain(ms) {
   const s = Math.ceil(ms / 1000);
@@ -18,7 +17,8 @@ export default function LoginForm({ onSubmit, googleEnabled = false, onGoogle, t
   const [username, setUsername] = useState(() => loadRemembered(store));
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
-  const [remember, setRemember] = useState(() => !!loadRemembered(store));
+  // YÊU CẦU (KPI2): tên state khác setRemember nhập từ sessionStore.js, để lời gọi setRemember(remember) không bị che. KPI2-MARK:36
+  const [remember, setRememberChecked] = useState(() => !!loadRemembered(store));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [guard, setGuard] = useState(() => loadGuard(store));
@@ -48,12 +48,15 @@ export default function LoginForm({ onSubmit, googleEnabled = false, onGoogle, t
       setError('Vui lòng nhập đủ tên đăng nhập và mật khẩu');
       return;
     }
+    // YÊU CẦU (KPI2): kiểm tên đăng nhập bằng quy tắc dùng chung với máy chủ KPI2-MARK:38
     const check = validateUsername(username);
     if (!check.ok) {
       fail();
       return;
     }
     setBusy(true);
+    // YÊU CẦU (KPI2): đặt nơi lưu phiên TRƯỚC khi đăng nhập (tích = lưu lâu dài, bỏ tích = chỉ trong thẻ đang mở). KPI2-MARK:36
+    setRemember(remember);
     let result;
     try {
       result = await onSubmit({ username: check.value, password });
@@ -114,7 +117,8 @@ export default function LoginForm({ onSubmit, googleEnabled = false, onGoogle, t
             </button>
           </div>
           <label className="flex items-center gap-2 mb-4 cursor-pointer">
-            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+            {/* YÊU CẦU (KPI2): ô tích chỉ đổi state riêng, không đè setRemember của sessionStore. KPI2-MARK:36 */}
+                        <input type="checkbox" checked={remember} onChange={(e) => setRememberChecked(e.target.checked)} />
             <span>Ghi nhớ trên máy này</span>
           </label>
           {locked && (

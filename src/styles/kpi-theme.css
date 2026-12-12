@@ -1,6 +1,3 @@
-Dán thành file mới. Chưa có tác dụng cho đến khi `main.jsx` import `./styles/kpi-theme.css` (xin file ở mục (c)). Tailwind của bạn vẫn chạy bình thường.
-
-```css
 /* YÊU CẦU (KPI2): Token màu xanh lá, chế độ tối, cỡ chữ máy tính, hiệu ứng, tương phản KPI2-MARK:60 */
 :root {
   --kpi-primary: #16A34A;

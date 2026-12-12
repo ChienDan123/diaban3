@@ -30,7 +30,8 @@ test('AuthContext: đăng nhập tên đăng nhập, đổi mật khẩu, dọn 
 
 test('trang đăng nhập: biểu mẫu mới, Google ẩn theo cờ', () => {
   const s = read('src/pages/DangNhap.jsx');
-  assert.match(s, /<LoginForm \/>/);
+  // YÊU CẦU (KPI2): DangNhap truyền hàm đăng nhập thật cho biểu mẫu qua onSubmit. KPI2-MARK:35
+  assert.match(s, /<LoginForm onSubmit=\{onSubmit\} \/>/);
   assert.match(s, /VITE_ENABLE_GOOGLE === 'true'/);
   assert.match(s, /\{GOOGLE_ON \? \(/);
   assert.match(s, /onClick=\{signInGoogle\}/);

@@ -1,6 +1,3 @@
-Dán thành file mới. Dùng các trường của `progress_logs` theo yêu cầu: `user_id, task_id, log_date, qty, note, tags`.
-
-```js
 // YÊU CẦU (KPI2): Thống kê báo cáo tiến độ theo người, tuần, tháng, nhãn; tìm trong ghi chú KPI2-MARK:52
 export function weekStart(dateStr) {
   const [y, m, d] = String(dateStr).slice(0, 10).split('-').map(Number);

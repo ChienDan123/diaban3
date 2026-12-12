@@ -1,38 +1,28 @@
-(file mới, không có đoạn cũ)
+// YÊU CẦU (KPI2): đổi tên đăng nhập chỉ ghi profiles.username, không đổi email đăng nhập. KPI2-MARK:22
+import { adminClient, getCaller, json, normalizeUsername, serveFn } from "../_shared/common.ts";
 
-THAY BẰNG:
-
-```ts
-// YÊU CẦU (KPI2): đổi tên đăng nhập, cập nhật cả email giả của auth và profiles.username. KPI2-MARK:22
-import { adminClient, fail, getCaller, json, serveFn } from "../_shared/common.ts";
-import { usernameToEmail, validateUsername } from "../_shared/credentials.js";
+// YÊU CẦU (KPI2): đổi tên đăng nhập chỉ ghi profiles.username; email đăng nhập là mã tài khoản nên không đổi. KPI2-MARK:22
+// ping: serveFn (common.ts) trả { ok: true, ping } trước khi vào hàm này.
+const bad = (message: string, status = 400) => json({ ok: false, error: message, message: message }, status);
 
 serveFn("change-username", async (body, req) => {
   const admin = adminClient();
   const me = await getCaller(req, admin);
-  if (!me) return fail("Chưa đăng nhập", 401);
+  if (!me) return bad("Chưa đăng nhập", 401);
 
-  const v = validateUsername(body.username);
-  if (!v.ok) return fail(v.error as string, 400);
-  if (v.username === me.username) return json({ ok: true, username: v.username });
+  // Giao diện gửi `new_username`; vẫn nhận `username` cho tương thích.
+  const newName = normalizeUsername(body.new_username ?? body.username);
+  if (!newName) return bad("Tên đăng nhập gồm 3–30 ký tự: chữ thường không dấu, số, dấu chấm hoặc gạch dưới");
+  if (newName === me.username) return json({ ok: true, username: newName });
 
-  const { data: dup } = await admin.from("profiles").select("id").eq("username", v.username).neq("id", me.id).limit(1);
-  if (dup && dup.length > 0) return fail("Tên đăng nhập đã được dùng", 409);
+  const { data: dup } = await admin.from("profiles").select("id").eq("username", newName).neq("id", me.id).limit(1);
+  if (dup && dup.length > 0) return bad("Tên đăng nhập đã được dùng", 409);
 
-  const { data: cur } = await admin.auth.admin.getUserById(me.id);
-  const prevEmail = cur?.user?.email;
-
-  const up = await admin.auth.admin.updateUserById(me.id, {
-    email: usernameToEmail(v.username)!,
-    email_confirm: true,
-    user_metadata: { username: v.username },
-  });
-  if (up.error) return fail("Không đổi được tên đăng nhập", 400);
-
-  const pr = await admin.from("profiles").update({ username: v.username }).eq("id", me.id);
-  if (pr.error) {
-    if (prevEmail) await admin.auth.admin.updateUserById(me.id, { email: prevEmail, email_confirm: true });
-    return fail("Tên đăng nhập đã được dùng hoặc không lưu được", 409);
+  const { error } = await admin.from("profiles").update({ username: newName }).eq("id", me.id);
+  if (error) {
+    // 23505: vi phạm ràng buộc unique của profiles.username (hai người đổi cùng lúc)
+    if (error.code === "23505") return bad("Tên đăng nhập đã được dùng", 409);
+    return bad("Không đổi được tên đăng nhập", 500);
   }
-  return json({ ok: true, username: v.username });
+  return json({ ok: true, username: newName });
 });

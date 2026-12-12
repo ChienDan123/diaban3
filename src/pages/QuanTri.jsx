@@ -212,6 +212,8 @@ export default function QuanTri() {
                 <li key={i} className="rounded-xl border border-slate-200 p-2 dark:border-slate-700">
                   <p>{`${MARK[r.status]} ${r.label}`}</p>
                   {r.fix ? <p className="text-slate-600 dark:text-slate-300">{`Cách sửa: ${r.fix}`}</p> : null}
+                                    {/* YÊU CẦU (KPI2): chỉ về bước trong hướng dẫn KPI2-MARK:45 */}
+                                    {r.ref ? <p className="text-xs text-slate-600 dark:text-slate-300">{`Xem hướng dẫn: ${r.ref}`}</p> : null}
                   {r.sql ? (
                     <div>
                       <pre className="overflow-x-auto rounded bg-slate-100 p-2 text-xs dark:bg-slate-800">{r.sql}</pre>

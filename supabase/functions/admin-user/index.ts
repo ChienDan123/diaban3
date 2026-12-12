@@ -11,7 +11,11 @@ const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
 const ROLES = ['member', 'lead', 'deputy', 'manager'];
-const USERNAME_RE = /^[A-Za-z0-9._]{3,32}$/;
+// YÊU CẦU (KPI2): tên đăng nhập chuẩn hóa chữ thường, không dấu, 3–30 ký tự. KPI2-MARK:25
+const USERNAME_RE = /^[a-z0-9._]{3,30}$/;
+const USERNAME_MESSAGE = 'Tên đăng nhập 3–30 ký tự: chữ thường không dấu, số, dấu chấm hoặc gạch dưới.';
+const normalizeUsername = (raw) =>
+  String(raw == null ? '' : raw).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NO_OPTS = { auth: { persistSession: false, autoRefreshToken: false } };
 const isDuplicate = (err) => Boolean(err) && err.code === '23505';
@@ -90,8 +94,9 @@ Deno.serve(async (req) => {
 
     // YÊU CẦU (KPI2): mọi tài khoản tự đổi tên đăng nhập của chính mình KPI2-MARK:21
     if (action === 'change_own_username') {
-      const username = String(body.username || '').trim();
-      if (!USERNAME_RE.test(username)) return json({ error: 'Tên đăng nhập 3–32 ký tự: chữ, số, dấu chấm, gạch dưới.' }, 400);
+      // YÊU CẦU (KPI2): chuẩn hóa trước khi kiểm và lưu. KPI2-MARK:25
+      const username = normalizeUsername(body.username);
+      if (!USERNAME_RE.test(username)) return json({ error: USERNAME_MESSAGE }, 400);
       const upd = await db.from('profiles').update({ username }).eq('id', user.id);
       if (isDuplicate(upd.error)) return json({ error: 'Tên đăng nhập đã tồn tại.' }, 409);
       if (upd.error) return json({ error: 'Không đổi được tên đăng nhập.' }, 500);
@@ -105,9 +110,10 @@ Deno.serve(async (req) => {
     if (teamId && !UUID_RE.test(teamId)) return json({ error: 'Mã tổ không hợp lệ.' }, 400);
 
     if (action === 'create') {
-      const username = String(body.username || '').trim();
+      // YÊU CẦU (KPI2): chuẩn hóa trước khi kiểm và lưu. KPI2-MARK:25
+      const username = normalizeUsername(body.username);
       const role = String(body.role || 'member');
-      if (!USERNAME_RE.test(username)) return json({ error: 'Tên đăng nhập 3–32 ký tự: chữ, số, dấu chấm, gạch dưới.' }, 400);
+      if (!USERNAME_RE.test(username)) return json({ error: USERNAME_MESSAGE }, 400);
       if (!ROLES.includes(role)) return json({ error: 'Vai trò không hợp lệ.' }, 400);
       const generated = !body.password;
       const password = generated ? randomPassword() : String(body.password);
@@ -169,8 +175,9 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'rename') {
-      const username = String(body.username || '').trim();
-      if (!USERNAME_RE.test(username)) return json({ error: 'Tên đăng nhập 3–32 ký tự: chữ, số, dấu chấm, gạch dưới.' }, 400);
+      // YÊU CẦU (KPI2): chuẩn hóa trước khi kiểm và lưu. KPI2-MARK:25
+      const username = normalizeUsername(body.username);
+      if (!USERNAME_RE.test(username)) return json({ error: USERNAME_MESSAGE }, 400);
       const upd = await db.from('profiles').update({ username }).eq('id', id);
       if (isDuplicate(upd.error)) return json({ error: 'Tên đăng nhập đã tồn tại.' }, 409);
       if (upd.error) return json({ error: 'Không đổi được tên đăng nhập.' }, 500);

@@ -1,6 +1,3 @@
-Dán thành file mới. Thẻ này chỉ nhận số liệu qua props. `onReport({mode:'add'|'set', qty, note, tags})` trả `{ok, error?}`; khi nối vào trang Hôm nay sẽ ghi vào `progress_logs`.
-
-```jsx
 // YÊU CẦU (KPI2): Thẻ "Hôm nay cần X · Đã làm Y · Còn lại Z", +1, ô số, ghi chú, nhãn nhanh KPI2-MARK:54
 import { useEffect, useState } from 'react';
 import ProgressRing from './ProgressRing.jsx';

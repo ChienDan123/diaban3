@@ -1,5 +1,8 @@
 // YÊU CẦU (NC): trạng thái cổng đăng nhập, kiểm mật khẩu và tên đăng nhập, dọn dữ liệu cục bộ khi đăng xuất NC-MARK:24
 
+// YÊU CẦU (KPI2): dùng chung quy tắc tên đăng nhập của authRules.js (3–30 ký tự, chữ thường không dấu). KPI2-MARK:34
+import { validateUsername, USERNAME_RULE_MESSAGE } from './authRules.js';
+
 export function gateState({ loading, profile }) {
   if (loading) return 'loading';
   if (!profile) return 'login';
@@ -7,11 +10,9 @@ export function gateState({ loading, profile }) {
   return 'app';
 }
 
+// YÊU CẦU (KPI2): một quy tắc duy nhất cho tên đăng nhập, giá trị trả về vẫn là '' hoặc thông báo. KPI2-MARK:34
 export function usernameProblem(name) {
-  if (!/^[A-Za-z0-9._]{3,32}$/.test(String(name || ''))) {
-    return 'Tên đăng nhập 3–32 ký tự: chữ, số, dấu chấm, gạch dưới.';
-  }
-  return '';
+  return validateUsername(name).ok ? '' : USERNAME_RULE_MESSAGE;
 }
 
 export function passwordProblem(password, username = '', initialPassword = '') {

@@ -1,6 +1,3 @@
-Dán thành file mới. Dữ liệu hoàn toàn giả.
-
-```js
 // YÊU CẦU (KPI2): Test tên đăng nhập, mật khẩu, khóa tạm KPI2-MARK:31
 import assert from 'node:assert';
 import {
@@ -15,6 +12,8 @@ assert.strictEqual(validateUsername('ab').ok, false);
 assert.strictEqual(validateUsername('a'.repeat(31)).ok, false);
 assert.strictEqual(validateUsername('co khoang trang').ok, false);
 assert.strictEqual(validateUsername('abc@x').ok, false);
+// YÊU CẦU (KPI2): gạch ngang không hợp lệ, khớp máy chủ KPI2-MARK:38
+assert.strictEqual(validateUsername('ab-cd').ok, false);
 assert.strictEqual(usernameToEmail('Admin'), 'admin@kpi.local');
 assert.strictEqual(usernameToEmail('ab'), null);
 

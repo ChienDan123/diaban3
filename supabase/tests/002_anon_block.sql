@@ -1,8 +1,3 @@
-(trống, file mới)
-
-THAY BẰNG:
-
-```sql
 -- YÊU CẦU (KPI2): kiểm tra truy vấn ẩn danh bị chặn trên mọi bảng. KPI2-MARK:8
 -- Chạy trong SQL Editor sau khi đã có tài khoản admin. Kỳ vọng: toàn dòng PASS, không có FAIL.
 do $$

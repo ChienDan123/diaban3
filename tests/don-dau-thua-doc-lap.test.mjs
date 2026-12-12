@@ -1,8 +1,3 @@
-(trống, file mới)
-
-THAY BẰNG:
-
-```js
 // YÊU CẦU (KPI2): kiểm tra bộ dọn chữ thừa ở đầu file bằng dữ liệu giả. KPI2-MARK:19
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

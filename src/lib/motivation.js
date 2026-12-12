@@ -1,6 +1,3 @@
-Dán thành file mới. `nextDayNeed` do nơi gọi tính từ `distributeQuota`. Khi dán code trang Hôm nay tôi sẽ nối đúng tên trường.
-
-```js
 // YÊU CẦU (KPI2): Lời chào theo giờ, câu động viên, huy hiệu thành tích KPI2-MARK:50
 const pick = (arr, seed = 0) => arr[Math.abs(Math.trunc(Number(seed) || 0)) % arr.length];
 

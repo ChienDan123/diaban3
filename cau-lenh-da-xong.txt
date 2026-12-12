@@ -1,0 +1,14 @@
+SỔ PHẦN/NHÁNH ĐÃ XÓA khỏi câu lệnh (chỉ để đọc, KHÔNG gửi cho AI). Khôi phục bằng nút "Khôi phục phần đã xóa".
+==============================================================================
+
+[lần dọn 1 | 2026-12-10 21:07] Nhánh A | MÃ KPI2 | vân tay e93f76eba0447933
+cổng: {"xong":true,"lyDo":[]}
+---- nguyên văn ----
+- A (dữ liệu, FILE MỚI): supabase/migrations/002_auth_plans.sql: cột username, role mới, must_change_password, bảng plans, progress_logs, holidays, các cột mới cho tasks nếu cần, RLS cho vai trò mới, hàm kpi_health_check(). Chỉ dùng ALTER/CREATE IF NOT EXISTS, không phá dữ liệu đang có. Làm được ngay nếu không phụ thuộc code cũ; nếu cần biết tên cột hiện có thì đánh ✗ và xin schema.sql. Test: tests/kpi2-plan.test.js.
+---- hết ----
+
+[lần dọn 2 | 2026-12-12 19:40] Nhánh H | MÃ KPI2 | vân tay b2086fe58ae94e81
+cổng: {"xong":true,"lyDo":[]}
+---- nguyên văn ----
+- H (README/hướng dẫn): thêm các bước: chạy migration, đặt Secret, deploy Edge Function, gọi bootstrap-admin, tắt xác nhận email, kiểm tra bằng nút Kiểm tra hệ thống. File: docs/HUONG-DAN-KPI2.md.
+---- hết ----

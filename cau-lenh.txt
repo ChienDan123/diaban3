@@ -104,16 +104,74 @@ NGUYÊN TẮC NỘI DUNG (giữ từ KPI): giao diện hoàn toàn tiếng Việ
 - Đảm bảo tương phản chữ/nền đạt chuẩn truy cập.
 
 ############ CÁCH CHIA NHÁNH (theo mục 6) ############
-Không chọn nhánh thì làm lần lượt A → H. Nhánh độc lập làm được ở chat riêng: A, B, C, G.
-- A (dữ liệu, FILE MỚI): supabase/migrations/002_auth_plans.sql: cột username, role mới, must_change_password, bảng plans, progress_logs, holidays, các cột mới cho tasks nếu cần, RLS cho vai trò mới, hàm kpi_health_check(). Chỉ dùng ALTER/CREATE IF NOT EXISTS, không phá dữ liệu đang có. Làm được ngay nếu không phụ thuộc code cũ; nếu cần biết tên cột hiện có thì đánh ✗ và xin schema.sql.
+Không chọn nhánh thì làm lần lượt B → G. Nhánh độc lập làm được ở chat riêng: B, C, G.
+LIÊN QUAN: Phần 1 ↔ nhánh A, D; Phần 2 ↔ nhánh C, D, H; Phần 3 ↔ nhánh A, E, H; Phần 4 ↔ nhánh A, E; Phần 5 ↔ nhánh A, B, F; Phần 6 ↔ nhánh G
 - B (lõi chia chỉ tiêu, FILE MỚI): src/lib/planner.js và tests/planner.test.js (node). Bắt buộc có test với dữ liệu GIẢ: tháng 22 ngày làm việc, chỉ tiêu 100 → 12 ngày đầu 5, 10 ngày sau 4; hôm nay làm 1 (kế hoạch 5) → còn 99 chia 21 ngày: 15 ngày đầu 5, 6 ngày sau 4; hôm nay làm 10 → còn 90 chia 21 ngày: 6 ngày đầu 5, 15 ngày sau 4; tuần 5 đối tượng, 5 ngày, ngày 1 làm 0 → còn 5 chia 4 ngày: ngày đầu 2, còn lại 1; qua hạn còn thiếu → 'overdue'; ngày nghỉ và thứ Bảy/Chủ nhật được bỏ qua; vượt chỉ tiêu → 'done'/'ahead'; chia cho 0 ngày không lỗi.
-- C (Edge Function, FILE MỚI): supabase/functions/bootstrap-admin, change-username, admin-manage-user (Deno/TypeScript, có chế độ ping, kiểm tra quyền người gọi bằng JWT, không ghi log mật khẩu/email), kèm hướng dẫn đặt Secret ADMIN_BOOTSTRAP_PASSWORD.
-- D (cổng đăng nhập): sửa AuthContext, routes, màn hình đăng nhập, bắt đổi mật khẩu lần đầu, đổi tên/mật khẩu ở trang Tôi. ✗ cần code thật: file AuthContext, App/routes, trang Tôi, src/lib/supabase.js.
+- C (Edge Function, FILE MỚI): supabase/functions/bootstrap-admin, change-username, admin-manage-user (Deno/TypeScript, có chế độ ping, kiểm tra quyền người gọi bằng JWT, không ghi log mật khẩu/email), kèm hướng dẫn đặt Secret ADMIN_BOOTSTRAP_PASSWORD. Test: tests/schema-match.test.js, tests/server.test.js, tests/restore.test.js.
+- D (cổng đăng nhập): sửa AuthContext, routes, màn hình đăng nhập, bắt đổi mật khẩu lần đầu, đổi tên/mật khẩu ở trang Tôi. ✗ cần code thật: file AuthContext, App/routes, trang Tôi, src/lib/supabase.js. Test: tests/kpi2-login.test.js.
 - E (Quản trị + Kiểm tra hệ thống): trang Quản trị, nút kiểm tra, quản lý tài khoản. Trang mới là FILE MỚI; đăng ký route và menu ✗ cần file routes/layout.
 - F (Kế hoạch và báo cáo tiến độ): trang Kế hoạch tuần/tháng, cập nhật trang Hôm nay, ô ghi chú và nhãn, thống kê. Trang mới là FILE MỚI; sửa Hôm nay/Công việc ✗ cần code thật. Phụ thuộc B, A.
-- G (giao diện): token màu, cỡ chữ, hiệu ứng, lời chào. ✗ cần tailwind.config, CSS gốc, layout, các thẻ dùng chung.
-- H (README/hướng dẫn): thêm các bước: chạy migration, đặt Secret, deploy Edge Function, gọi bootstrap-admin, tắt xác nhận email, kiểm tra bằng nút Kiểm tra hệ thống.
+- G (giao diện): token màu, cỡ chữ, hiệu ứng, lời chào. ✗ cần tailwind.config, CSS gốc, layout, các thẻ dùng chung. Test: tests/frame.test.js.
 
 Marker: mỗi chỗ vá/file mới có dòng "// YÊU CẦU (KPI2): ... KPI2-MARK:<n>" với n theo nhánh (A: 1–9, B: 10–19, C: 20–29, D: 30–39, E: 40–49, F: 50–59, G: 60–69, H: 70–79).
 
-Cuối mỗi lượt tuân thủ đúng mục 7 (a)–(e). Mục (n) ghi các lệnh kiểm tra thật: node tests/planner.test.js, node tests/scoring.test.js, node tests/sensitive.test.js kèm "Kỳ vọng: PASS", và findstr /s /n /c:"KPI2-MARK:" *.js để xác nhận marker. Với danh sách file cần tôi dán ở mục (c), ghi theo đúng dạng quy định, gộp đầy đủ trong MỘT lần.
+ĐÃ XONG (không làm lại, chỉ đọc):
+Nhánh A — dữ liệu, FILE MỚI — marker KPI2-MARK:1–9 — file: tests/kpi2-plan.test.js — xong lúc 2026-12-10 21:07
+Nhánh H — README/hướng dẫn — marker KPI2-MARK:70–79 — file: docs/HUONG-DAN-KPI2.md — xong lúc 2026-12-12 19:40
+
+Cuối mỗi lượt tuân thủ đúng mục 7 (a)–(e). Mục (n) ghi các lệnh kiểm tra thật: node tests/planner.test.js, node tests/scoring.test.js, node tests/sensitive.test.js kèm "Kỳ vọng: PASS", và findstr /s /n /c:"KPI2-MARK:" *.js để xác nhận marker. Với danh sách file cần tôi dán ở mục (c), ghi theo đúng dạng quy định, gộp đầy đủ trong MỘT lần.DỰ ÁN: DA-web-quan-ly-21a240
+
+Mình chưa vá được mục nào. Chat này mới có 5 file code của chính tool (`cau-lenh*.js`) cùng `cau-lenh.txt` và file gửi AI. Chưa có file nào của web (`src/`, `tests/`, `supabase/`, `docs/`). Theo quy tắc 0, mình không đoán tên hàm hay viết đoạn TÌM khi chưa thấy code thật. Tool cũng chỉ xóa khi marker, lịch sử vá và test PASS đều có thật, nên mình không thể tự "tích" cho nó.
+
+KẾ HOẠCH:
+1. ✗ Nhánh G: `Layout.jsx` chưa có nút sáng/tối, cần `useTheme.js`, sửa test `frame`.
+2. ✗ Nhánh H: `docs/HUONG-DAN-KPI2.md` đang cụt ở Bước 1, cần viết đủ Bước 1–10.
+3. ✗ Nhánh A: `002_auth_plans.sql` thiếu `start_date` cho test `kpi2-plan`.
+4. ✗ Nhánh C: viết lại `common.ts` và 3 Edge Function để khớp 3 test.
+5. ✗ Nhánh D: `LoginForm.jsx` chưa gọi `setRemember`, chưa chốt nơi lưu phiên đăng nhập.
+6. ✗ Nhánh B: `planner.js` bị cảnh báo sửa ×22, cần viết test khẳng định đúng trước rồi vá cả hàm.
+7. ✗ Nhánh E, F: chưa rõ trạng thái, cần code thật.
+8. ✗ Dọn dòng "(file mới…)" thừa ở đầu 7 file (đang làm 20 test lỗi `SyntaxError`), thêm export `EDGE_FUNCTIONS` cho `healthCheck.js`, chặn `cau-lenh.txt` và `gui-ai/` trong `.gitignore`.
+9. · Tool dọn câu lệnh: các file `cau-lenh*.js` đọc không thấy lỗi nên chưa cần sửa.
+
+Hàm đã sửa/thêm theo file:
+Không có
+
+Đã xoá (có bằng chứng thừa):
+Không có
+
+Danh sách hàm cần có (gộp một lần, xếp từ dễ đến khó để tool xóa dần theo thứ tự G, H, A, C, D, B, E, F):
+src/components/Layout.jsx : TOÀN BỘ FILE
+src/lib/useTheme.js : TOÀN BỘ FILE (nếu chưa có thì ghi "chưa có")
+trang Tôi (tên riêng, chưa biết đường dẫn) : TOÀN BỘ FILE
+tests/frame.test.js : TOÀN BỘ FILE
+docs/HUONG-DAN-KPI2.md : TOÀN BỘ FILE
+src/lib/syscheck.js : TOÀN BỘ FILE
+src/lib/healthCheck.js : TOÀN BỘ FILE
+supabase/migrations/002_auth_plans.sql : TOÀN BỘ FILE
+schema.sql (đường dẫn chưa biết) : TOÀN BỘ FILE
+tests/kpi2-plan.test.js : TOÀN BỘ FILE
+supabase/functions/_shared/common.ts : TOÀN BỘ FILE
+supabase/functions/bootstrap-admin/index.ts : TOÀN BỘ FILE
+supabase/functions/admin-manage-user/index.ts : TOÀN BỘ FILE
+supabase/functions/change-username/index.ts : TOÀN BỘ FILE
+tests/schema-match.test.js : TOÀN BỘ FILE
+tests/server.test.js : TOÀN BỘ FILE
+tests/restore.test.js : TOÀN BỘ FILE
+src/components/LoginForm.jsx : TOÀN BỘ FILE
+src/lib/supabase.js : TOÀN BỘ FILE
+AuthContext (tên riêng, chưa biết đường dẫn) : TOÀN BỘ FILE
+tests/kpi2-login.test.js : TOÀN BỘ FILE
+src/lib/planner.js : TOÀN BỘ FILE
+tests/planner.test.js : TOÀN BỘ FILE
+.gitignore : TOÀN BỘ FILE
+Bảy file còn dòng "(file mới…)" ở đầu: bạn dán lại đúng 7 file đó (có thể trùng với các file ở trên)
+Chạy bước 1–3 ở mục (d) rồi dán kết quả
+
+(4) 4 bước tự kiểm tra
+1. node tests/planner.test.js, Kỳ vọng: PASS
+2. node tests/frame.test.js, node tests/kpi2-plan.test.js, node tests/kpi2-login.test.js, Kỳ vọng: PASS
+3. node tests/schema-match.test.js, node tests/server.test.js, node tests/restore.test.js, Kỳ vọng: PASS
+4. findstr /s /n /c:"KPI2-MARK:" *.js để xác nhận marker còn trong code
+
+TIẾP THEO: bạn dán các file ở mục (c) cùng kết quả 4 bước trên. Mình vá G, H, A trước, sau đó tool sẽ tự cắt nhánh và phần nào đủ cổng bằng chứng.

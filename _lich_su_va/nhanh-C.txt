@@ -1,0 +1,27 @@
+LỊCH SỬ VÁ — NHÁNH C — mỗi hàm / đoạn / file mới chỉ giữ BẢN MỚI NHẤT (sửa lại cùng hàm thì bản cũ bị thay bằng bản mới).
+Thư mục: E:\To dia ban\web quan ly | Lần vá gần nhất: #2 | 12/12/2026 19:29:36
+==============================================================================
+
+--- File: supabase/migrations/002_auth_plans.sql | Đoạn sửa: dòng 42-48 (đoạn ngoài hàm) | Bước: #1, #2 | Giải thích: supabase/migrations/002_auth_plans.sql | kpi_is_admin (thay thế) | Lần vá #2, 12/12/2026 19:29:36 ---
+$$;
+create or replace function public.kpi_is_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select p.is_admin and p.active from public.profiles p where p.id = auth.uid()), false) -- YÊU CẦU (KPI2): admin là cờ profiles.is_admin, không phải role 'admin'. KPI2-MARK:29
+$$;
+create or replace function public.kpi_is_manager()
+returns boolean language sql stable security definer set search_path = public as $$
+
+--- File: supabase/migrations/002_auth_plans.sql | Đoạn sửa: dòng 272-278 (đoạn ngoài hàm) | Bước: #1, #2 | Giải thích: supabase/migrations/002_auth_plans.sql | kpi_is_admin (thay thế) | Lần vá #2, 12/12/2026 19:29:36 ---
+         else 'Có policy cho phép người chưa đăng nhập đọc: ' || array_to_string(opened, ', ') end,
+    'select tablename, policyname from pg_policies where schemaname = ''public'' and (''anon'' = any(roles) or ''public'' = any(roles));'));
+
+  select exists (select 1 from public.profiles where is_admin and active) into has_admin; -- YÊU CẦU (KPI2): đếm admin theo cờ is_admin. KPI2-MARK:27
+  res := res || jsonb_build_array(public.kpi_hc_item(
+    'Đã có tài khoản admin', has_admin,
+    case when has_admin then 'Đã có admin' else 'Chưa có admin, hãy gọi hàm bootstrap-admin' end,
+
+--- File: supabase/migrations/002_auth_plans.sql | Đoạn sửa: dòng 315-320 (đoạn ngoài hàm) | Bước: #1 | Giải thích: supabase/migrations/002_auth_plans.sql | kpi_health_check (thay thế) | Lần vá #1, 12/12/2026 19:26:12 ---
+  return res;
+end $$;
+revoke execute on function public.kpi_health_check() from public, anon; -- YÊU CẦU (KPI2): thu hồi đúng quyền execute, khớp test kpi2-server. KPI2-MARK:28
+grant execute on function public.kpi_health_check() to authenticated;

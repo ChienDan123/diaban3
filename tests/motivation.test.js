@@ -1,6 +1,3 @@
-Dán thành file mới.
-
-```js
 // YÊU CẦU (KPI2): Test lời chào, câu động viên, huy hiệu KPI2-MARK:51
 import assert from 'node:assert';
 import { greeting, greetingLine, encourage, achievementBadges } from '../src/lib/motivation.js';

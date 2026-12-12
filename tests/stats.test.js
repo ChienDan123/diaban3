@@ -1,6 +1,3 @@
-Dán thành file mới. Dữ liệu giả; 09/12/2026 là thứ Tư.
-
-```js
 // YÊU CẦU (KPI2): Test thống kê tiến độ KPI2-MARK:53
 import assert from 'node:assert';
 import { weekStart, monthKey, aggregateLogs, searchLogs } from '../src/lib/stats.js';

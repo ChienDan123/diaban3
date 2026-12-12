@@ -1,8 +1,3 @@
-(file mới, không có đoạn cũ)
-
-THAY BẰNG:
-
-```js
 // YÊU CẦU (KPI2): kiểm thử chia chỉ tiêu bằng dữ liệu GIẢ. KPI2-MARK:11
 async function load() {
   const { pathToFileURL, fileURLToPath } = await import('node:url');

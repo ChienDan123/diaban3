@@ -1,0 +1,390 @@
+LỊCH SỬ VÁ — NHÁNH B — mỗi hàm / đoạn / file mới chỉ giữ BẢN MỚI NHẤT (sửa lại cùng hàm thì bản cũ bị thay bằng bản mới).
+Thư mục: E:\To dia ban\web quan ly | Lần vá gần nhất: #7 | 12/12/2026 19:39:42
+==============================================================================
+
+--- File: scripts/clean-all.mjs | Đoạn sửa: dòng 47-54 (đoạn ngoài hàm) | Bước: #1 | Giải thích: scripts/clean-all.mjs | JUNK_AFTER (thay thế) | Lần vá #3, 12/12/2026 15:24:43 ---
+const MARKER = /^\s*(\/\/|<!--|--|\/\*)\s*YÊU CẦU\s*\([A-Z0-9]+\):/;
+// YÊU CẦU (KPI2): nhận đủ các dạng chữ thừa thật: "Dán thành file mới ...", "(file mới, ...)", "(trống, ...)". KPI2-MARK:19
+const JUNK_BEFORE = /^\s*(Dán thành file mới.*|\((?:file mới|trống|để trống)[^)]*\)|THAY BẰNG:|TÌM:|HÀM MỚI|FILE MỚI|`{3,}[\w-]*|)\s*$/;
+// YÊU CẦU (KPI2): đuôi file dán nhầm có thể là "HOÀN TÁC: <chữ>", không chỉ "HOÀN TÁC:" trống. KPI2-MARK:28
+const JUNK_AFTER = /^\s*(HOÀN TÁC:.*|`{3,}|)\s*$/;
+
+export function cleanFile(input) {
+  const crlf = /\r\n/.test(input);
+
+--- File: src/components/LoginForm.jsx | Hàm: handleSubmit (dòng 43-80) | Bước: #2 | Giải thích: src/components/LoginForm.jsx | LoginForm (thay thế) | Lần vá #5, 12/12/2026 19:27:06 ---
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (busy || locked) return;
+    setError('');
+    if (!username.trim() || !password) {
+      setError('Vui lòng nhập đủ tên đăng nhập và mật khẩu');
+      return;
+    }
+    // YÊU CẦU (KPI2): kiểm tên đăng nhập bằng quy tắc dùng chung với máy chủ KPI2-MARK:38
+    const check = validateUsername(username);
+    if (!check.ok) {
+      fail();
+      return;
+    }
+    setBusy(true);
+    // YÊU CẦU (KPI2): đặt nơi lưu phiên TRƯỚC khi đăng nhập (tích = lưu lâu dài, bỏ tích = chỉ trong thẻ đang mở). KPI2-MARK:36
+    setRemember(remember);
+    let result;
+    try {
+      result = await onSubmit({ username: check.value, password });
+    } catch {
+      result = { ok: false, network: true };
+    }
+    setBusy(false);
+    if (result && result.ok) {
+      const g = resetGuard();
+      setGuard(g);
+      saveGuard(store, g);
+      if (remember) saveRemembered(store, check.value);
+      else clearRemembered(store);
+      return;
+    }
+    if (result && result.network) {
+      setError('Không kết nối được máy chủ, vui lòng thử lại.');
+      return;
+    }
+    fail();
+  }
+
+--- File: src/components/PasswordChangeForm.jsx | Đoạn sửa: dòng 10-16 (đoạn ngoài hàm) | Bước: #3 | Giải thích: src/components/PasswordChangeForm.jsx | PasswordChangeForm (thay thế) | Lần vá #5, 12/12/2026 19:27:06 ---
+  const [error, setError] = useState('');
+  const [done, setDone] = useState(false);
+
+  // YÊU CẦU (KPI2): danh sách điều kiện mật khẩu tính lại ngay khi gõ KPI2-MARK:38
+  const checks = passwordChecks(pw, username);
+  const matched = pw.length > 0 && pw === pw2;
+  const valid = checks.every((c) => c.ok) && matched;
+
+--- File: src/components/UsernameChangeForm.jsx | Đoạn sửa: dòng 1-4 (đoạn ngoài hàm) | Bước: ? | Lần vá #2, 12/12/2026 15:23:46 ---
+// YÊU CẦU (KPI2): Biểu mẫu đổi tên đăng nhập ở trang Tôi KPI2-MARK:34
+import { useState } from 'react';
+import { validateUsername, normalizeUsername } from '../lib/authUtils.js';
+
+--- File: src/components/UsernameChangeForm.jsx | Đoạn sửa: dòng 46-53 (đoạn ngoài hàm) | Bước: #4 | Giải thích: src/components/UsernameChangeForm.jsx | UsernameChangeForm (thay thế) | Lần vá #5, 12/12/2026 19:27:06 ---
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+      />
+      {/* YÊU CẦU (KPI2): khớp máy chủ, không có gạch ngang KPI2-MARK:38 */}
+      <p className="mb-3">{'3–30 ký tự: chữ thường không dấu, số, dấu chấm hoặc gạch dưới.'}</p>
+      {value && !check.ok && <p role="alert" className="kpi-error mb-3">{check.error}</p>}
+      {error && <p role="alert" className="kpi-error mb-3">{error}</p>}
+      {done && <p role="status" className="mb-3">Đã đổi tên đăng nhập thành công.</p>}
+
+--- File: src/lib/authRules.js | Đoạn sửa: dòng 3-10 (đoạn ngoài hàm) | Bước: #1 | Giải thích: src/lib/authRules.js | đầu file (hằng số) (thay thế) | Lần vá #5, 12/12/2026 19:27:06 · sửa lần 2 ---
+export const LOCK_MAX_FAILS = 5;
+export const LOCK_MS = 5 * 60 * 1000;
+export const GENERIC_LOGIN_ERROR = 'Tên đăng nhập hoặc mật khẩu không đúng';
+// YÊU CẦU (KPI2): thông báo quy tắc tên đăng nhập, cùng nội dung với Edge Function admin-user; gate.js dùng KPI2-MARK:38
+export const USERNAME_RULE_MESSAGE = 'Tên đăng nhập 3–30 ký tự: chữ thường không dấu, số, dấu chấm hoặc gạch dưới.';
+
+// YÊU CẦU (KPI2): chuẩn hóa tên đăng nhập: chữ thường, không dấu KPI2-MARK:31
+export function normalizeUsername(raw) {
+
+--- File: src/lib/authRules.js | Đoạn sửa: dòng 31-40 (đoạn ngoài hàm) | Bước: #2, #3 | Giải thích: src/lib/authRules.js | usernameToEmail (thay thế) | Lần vá #2, 12/12/2026 15:23:46 ---
+  return { ok: true, value, error: '' };
+}
+
+// YÊU CẦU (KPI2): email giả dựng từ mã tài khoản (không dùng tên đăng nhập), khớp bootstrap-admin và admin-user KPI2-MARK:33
+export function accountEmail(accountId) {
+  const id = String(accountId == null ? '' : accountId).trim();
+  return id ? `${id}@${FAKE_EMAIL_DOMAIN}` : null;
+}
+
+// YÊU CẦU (KPI2): mật khẩu mới tối thiểu 8, hoa, thường, số, ký tự đặc biệt, khác tên đăng nhập KPI2-MARK:34
+
+--- File: src/lib/authRules.js | Đoạn sửa: dòng 83-87 (đoạn ngoài hàm) | Bước: #2, #3 | Giải thích: src/lib/authRules.js | usernameToEmail (thay thế) | Lần vá #2, 12/12/2026 15:23:46 · sửa lần 2 ---
+export const MAX_FAILS = LOCK_MAX_FAILS;
+export const newLoginState = newLockState;
+export const registerLoginFailure = recordFailure;
+export const registerLoginSuccess = recordSuccess;
+
+--- File: src/lib/authUtils.js | Đoạn sửa: dòng 5-12 (đoạn ngoài hàm) | Bước: #6, #7 | Giải thích: src/lib/authUtils.js | AUTH_MESSAGES (thay thế) | Lần vá #2, 12/12/2026 15:23:46 ---
+export const AUTH_MESSAGES = {
+  badLogin: 'Tên đăng nhập hoặc mật khẩu không đúng',
+  // YÊU CẦU (KPI2): khớp Edge Function, không có gạch ngang KPI2-MARK:38
+  usernameRule: 'Tên đăng nhập 3–30 ký tự: chữ thường không dấu, số, dấu chấm hoặc gạch dưới',
+};
+
+const GUARD_KEY = 'kpi_login_guard';
+
+--- File: src/lib/authUtils.js | Hàm: validateUsername (dòng 24-31) | Bước: #6, #7 | Giải thích: src/lib/authUtils.js | AUTH_MESSAGES (thay thế) | Lần vá #2, 12/12/2026 15:23:46 ---
+export function validateUsername(raw) {
+  const value = normalizeUsername(raw);
+  // YÊU CẦU (KPI2): chỉ chữ thường, số, dấu chấm, gạch dưới, khớp máy chủ KPI2-MARK:38
+  if (value.length < 3 || value.length > 30 || !/^[a-z0-9._]+$/.test(value)) {
+    return { ok: false, value, error: AUTH_MESSAGES.usernameRule };
+  }
+  return { ok: true, value, error: '' };
+}
+
+--- File: src/lib/credentials.js | ĐÃ XOÁ (chuyển vào sao lưu) | Bước: xoá file | Lần vá #7, 12/12/2026 19:39:42 ---
+Đã chuyển vào: E:\lam o nha\Hoc Quang 2026\Cong cu Nhon lam\cong-cu-tong-hop 2 - Tiện ích\_sao_luu\20261212_193942_da_xoa\src\lib\credentials.js
+
+--- File: src/lib/healthCheck.js | Đoạn sửa: dòng 4-12 (đoạn ngoài hàm) | Bước: #1, #2 | Giải thích: src/lib/healthCheck.js | mk (thay thế) | Lần vá #6, 12/12/2026 19:32:46 ---
+export const EDGE_FUNCTIONS = ['bootstrap-admin', 'change-username', 'admin-manage-user'];
+const FUNCTIONS = EDGE_FUNCTIONS;
+
+// YÊU CẦU (KPI2): mỗi mục kèm mã bước để bảng kiểm tra mở đúng chỗ trong hướng dẫn. KPI2-MARK:43
+const STEP_CODES = { '#buoc-1': 'cau-hinh-env', '#buoc-2': 'chay-migration', '#buoc-3': 'url-dang-nhap', '#buoc-4': 'tat-xac-nhan-email', '#buoc-5': 'deploy-ham' };
+const mk = (id, name, ok, hint, extra = {}) => ({ id, name, ok, hint: hint || '', fix: null, doc: null, step: extra.doc ? STEP_CODES[extra.doc] || extra.doc.slice(1) : null, ...extra });
+
+async function safe(fn, onFail) {
+  try { return await fn(); } catch (e) { return onFail(e); }
+
+--- File: src/lib/healthCheck.js | Đoạn sửa: dòng 77-99 (đoạn ngoài hàm) | Bước: #2 (đã có sẵn) | Lần vá #7, 12/12/2026 19:39:42 · sửa lần 2 ---
+      .replace(/(\b(?:password|passwd|pwd|secret|token|apikey|api_key))\s*[=:]\s*[^\s<>"']+/gi, '$1=[đã ẩn]')
+  );
+
+// YÊU CẦU (KPI2): ba hàm mà SystemCheckPanel.jsx đang gọi; thiếu biến môi trường thì chỉ báo đúng mục đó. KPI2-MARK:43
+export async function runHealthCheck({ supabase = null, env = {}, location = {} } = {}) {
+  const origin = String(location.origin || '') + String(location.pathname || '');
+  const items = await runHealthChecks(supabase, { env, origin });
+  return REQUIRED_ENV.every((k) => env[k]) ? items : items.slice(0, 1);
+}
+
+export function summarize(results) {
+  const todo = countTodo(results);
+  return { todo, text: todo ? 'Còn ' + todo + ' mục cần làm' : 'Tất cả mục đã đạt' };
+}
+
+export function toPlainText(results, when = new Date().toISOString()) {
+  return scrub(formatReport(results) + '\nThời điểm: ' + when);
+}
+
+export function countTodo(results) {
+  return results.filter((r) => !r.ok).length;
+}
+
+--- File: src/lib/loginLock.js | ĐÃ XOÁ (chuyển vào sao lưu) | Bước: xoá file | Lần vá #7, 12/12/2026 19:39:42 ---
+Đã chuyển vào: E:\lam o nha\Hoc Quang 2026\Cong cu Nhon lam\cong-cu-tong-hop 2 - Tiện ích\_sao_luu\20261212_193942_da_xoa\src\lib\loginLock.js
+
+--- File: src/lib/planner.js | FILE MỚI (156 dòng) | Bước: #1 | Lần vá #4, 12/12/2026 15:25:35 ---
+// YÊU CẦU (KPI2): hàm thuần chia chỉ tiêu theo ngày làm việc, không phụ thuộc React/Supabase. KPI2-MARK:10
+const DAY_MS = 86400000;
+
+export function parseDate(s) {
+  const [y, m, d] = String(s).split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d));
+}
+
+export function fmtDate(dt) {
+  return dt.toISOString().slice(0, 10);
+}
+
+// Danh sách ngày làm việc (YYYY-MM-DD) từ start đến end, bỏ ngày nghỉ và các thứ không làm.
+// opts.workWeekdays: mặc định [1,2,3,4,5] (thứ Hai–thứ Sáu); thêm 6 nếu làm thứ Bảy.
+export function listWorkDays(start, end, opts = {}) {
+  const weekdays = opts.workWeekdays || [1, 2, 3, 4, 5];
+  const holidays = new Set(opts.holidays || []);
+  const out = [];
+  if (!start || !end) return out;
+  const last = parseDate(end).getTime();
+  for (let t = parseDate(start).getTime(); t <= last; t += DAY_MS) {
+    const dt = new Date(t);
+    const key = fmtDate(dt);
+    if (weekdays.includes(dt.getUTCDay()) && !holidays.has(key)) out.push(key);
+  }
+  return out;
+}
+
+// YÊU CẦU (KPI2): cộng hoặc trừ n ngày cho chuỗi YYYY-MM-DD. KPI2-MARK:12
+export function addDays(dateStr, n) {
+  return fmtDate(new Date(parseDate(dateStr).getTime() + (Number(n) || 0) * DAY_MS));
+}
+
+// Chia đều total cho n ngày: base = floor(total/n), phần dư cộng 1 cho các ngày ĐẦU.
+export function splitEven(total, n) {
+  const days = Math.max(0, Math.floor(Number(n)) || 0);
+  if (days === 0) return [];
+  const t = Math.max(0, Math.floor(Number(total)) || 0);
+  const base = Math.floor(t / days);
+  const extra = t % days;
+  return Array.from({ length: days }, (_, i) => base + (i < extra ? 1 : 0));
+}
+
+// Ngày thứ Hai của tuần chứa dateStr.
+export function weekStartOf(dateStr) {
+  const dt = parseDate(dateStr);
+  const dow = (dt.getUTCDay() + 6) % 7;
+  return fmtDate(new Date(dt.getTime() - dow * DAY_MS));
+}
+
+// input: { target, workDays[], date?, doneBefore, doneToday, reported? }
+//  - workDays: ngày làm việc từ ngày xét đến hạn cuối (đã loại ngày nghỉ).
+//  - date hoặc today: ngày xét (mặc định ngày đầu của workDays).
+//  - schedule trả về [{ date, qty }]; hôm nay đã báo cáo thì qty là số đã làm.
+//  - doneBefore: tổng đã làm tới hết ngày hôm trước; doneToday: đã làm hôm nay.
+//  - reported: đã báo cáo/chốt hôm nay (mặc định: doneToday > 0). Nếu true thì hôm nay cố định,
+//    các ngày còn lại chia lại từ phần còn lại; nếu false thì chia đều cho cả hôm nay.
+export function distributeQuota(input = {}) {
+  const target = Math.max(0, Number(input.target) || 0);
+  const doneBefore = Math.max(0, Number(input.doneBefore) || 0);
+  const doneToday = Math.max(0, Number(input.doneToday) || 0);
+  const all = (Array.isArray(input.workDays) ? [...input.workDays] : []).sort();
+  const date = input.date || input.today || all[0] || null;
+  const days = date ? all.filter((d) => d >= date) : all;
+  const todayIsWork = !!date && days.length > 0 && days[0] === date;
+  const reported = input.reported === undefined ? doneToday > 0 : !!input.reported;
+
+  const doneTotal = doneBefore + doneToday;
+  const remaining = target - doneTotal;
+  const over = Math.max(0, -remaining);
+  const workDaysLeft = days.length;
+  const todayNeed = todayIsWork ? splitEven(target - doneBefore, workDaysLeft)[0] : 0;
+
+  const rows = [];
+  let futureCount;
+  if (todayIsWork && !reported) {
+    const plan = splitEven(target - doneBefore, workDaysLeft);
+    days.forEach((d, i) => rows.push({ date: d, planned: plan[i], done: i === 0 ? doneToday : 0, isToday: i === 0 }));
+    futureCount = workDaysLeft - 1;
+  } else {
+    const future = todayIsWork ? days.slice(1) : days;
+    const plan = splitEven(remaining, future.length);
+    if (todayIsWork) rows.push({ date: days[0], planned: todayNeed, done: doneToday, isToday: true });
+    future.forEach((d, i) => rows.push({ date: d, planned: plan[i], done: 0, isToday: false }));
+    futureCount = future.length;
+  }
+
+  const nextDayNeed = rows.find((r) => !r.isToday)?.planned ?? 0;
+  const todayLeft = Math.max(0, todayNeed - doneToday);
+  const todayOver = Math.max(0, doneToday - todayNeed);
+  const dayOpen = todayIsWork && !reported;
+
+  let status;
+  let shortfall = 0;
+  if (remaining <= 0) {
+    status = 'done';
+  } else if (futureCount <= 0 && !dayOpen) {
+    status = 'overdue';
+    shortfall = remaining;
+  } else if (todayIsWork && reported) {
+    status = doneToday > todayNeed ? 'ahead' : doneToday < todayNeed ? 'behind' : 'on_track';
+  } else {
+    status = 'on_track';
+  }
+
+  const weekMap = new Map();
+  rows.forEach((r) => {
+    const k = weekStartOf(r.date);
+    const w = weekMap.get(k) || { weekStart: k, planned: 0, done: 0, dayCount: 0 };
+    w.planned += r.planned;
+    w.done += r.done;
+    w.dayCount += 1;
+    weekMap.set(k, w);
+  });
+
+  return {
+    target, doneBefore, doneToday, doneTotal,
+    remaining: Math.max(0, remaining), over, shortfall,
+    workDaysLeft, todayNeed, todayDone: doneToday, todayLeft, todayOver, nextDayNeed,
+    days: rows, weeks: [...weekMap.values()], status,
+    schedule: rows.map((r) => ({ date: r.date, qty: r.isToday && reported ? doneToday : r.planned })),
+  };
+}
+
+// YÊU CẦU (KPI2): chia chỉ tiêu trong một tuần, bỏ ngày nghỉ. Còn ngày để làm bù thì vẫn là đúng tiến độ. KPI2-MARK:12
+export function distributeWeek(input = {}) {
+  const weekStart = weekStartOf(input.weekOf || input.today);
+  const workDays = listWorkDays(weekStart, addDays(weekStart, 6), {
+    holidays: input.holidays,
+    workWeekdays: input.workWeekdays,
+  });
+  const r = distributeQuota({
+    target: input.count,
+    workDays,
+    today: input.today || weekStart,
+    doneBefore: input.doneBefore,
+    doneToday: input.doneToday,
+    reported: input.todayReported,
+  });
+  return { ...r, weekStart, status: r.status === 'behind' ? 'on_track' : r.status };
+}
+
+// YÊU CẦU (KPI2): câu nhắc ngắn từ kết quả chia chỉ tiêu. KPI2-MARK:12
+export function buildMessage(r) {
+  if (!r) return '';
+  if (r.status === 'done') {
+    return r.over > 0 ? `Đã hoàn thành chỉ tiêu, vượt ${r.over}.` : 'Đã hoàn thành chỉ tiêu.';
+  }
+  if (r.status === 'overdue') return `Đã hết ngày làm việc, còn thiếu ${r.shortfall}.`;
+  if (r.status === 'ahead') return `Hôm nay làm vượt ${r.todayOver}, kế hoạch từ ngày mai nhẹ hơn.`;
+  if (r.todayDone > 0 || r.status === 'behind') {
+    return `Hôm nay đã làm ${r.todayDone}/${r.todayNeed}. Ngày mai cần ${r.nextDayNeed}.`;
+  }
+  if (r.todayNeed === 0) return 'Hôm nay không có chỉ tiêu.';
+  return `Hôm nay cần ${r.todayNeed}.`;
+}
+
+--- File: supabase/functions/_shared/common.ts | Hàm: serveFn (dòng 93-112) | Bước: #3 (đã có sẵn) | Lần vá #6, 12/12/2026 19:32:46 ---
+export function serveFn(name: string, run: (body: Record<string, unknown>, req: Request) => Promise<Response>) {
+  Deno.serve(async (req) => {
+    if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+    if (req.method !== "POST") return fail("Phương thức không hợp lệ", 405);
+    // YÊU CẦU (KPI2): chỉ nhận body là object; ping trả lời trước khi kiểm quyền. KPI2-MARK:25
+    let body: Record<string, unknown> = {};
+    try {
+      const parsed = await req.json();
+      body = parsed && typeof parsed === "object" ? parsed : {};
+    } catch { body = {}; }
+    // YÊU CẦU (KPI2): ping trả { ok: true, ping: true, name }, khớp README-functions và Kiểm tra hệ thống (chỉ đọc data.ok). KPI2-MARK:25
+    if (body.ping === true) return json({ ok: true, ping: true, name });
+    try {
+      return await run(body, req);
+    } catch (e) {
+      console.error(name, (e as Error)?.name ?? "error");
+      return fail("Lỗi máy chủ. Vui lòng thử lại.", 500);
+    }
+  });
+}
+
+--- File: supabase/functions/_shared/credentials.js | ĐÃ XOÁ (chuyển vào sao lưu) | Bước: xoá file | Lần vá #7, 12/12/2026 19:39:42 ---
+Đã chuyển vào: E:\lam o nha\Hoc Quang 2026\Cong cu Nhon lam\cong-cu-tong-hop 2 - Tiện ích\_sao_luu\20261212_193942_da_xoa\supabase\functions\_shared\credentials.js
+
+--- File: supabase/functions/change-username/index.ts | FILE MỚI (28 dòng) | Bước: #1 | Lần vá #1, 12/12/2026 15:21:37 ---
+// YÊU CẦU (KPI2): đổi tên đăng nhập chỉ ghi profiles.username, không đổi email đăng nhập. KPI2-MARK:22
+import { adminClient, getCaller, json, normalizeUsername, serveFn } from "../_shared/common.ts";
+
+// YÊU CẦU (KPI2): đổi tên đăng nhập chỉ ghi profiles.username; email đăng nhập là mã tài khoản nên không đổi. KPI2-MARK:22
+// ping: serveFn (common.ts) trả { ok: true, ping } trước khi vào hàm này.
+const bad = (message: string, status = 400) => json({ ok: false, error: message, message: message }, status);
+
+serveFn("change-username", async (body, req) => {
+  const admin = adminClient();
+  const me = await getCaller(req, admin);
+  if (!me) return bad("Chưa đăng nhập", 401);
+
+  // Giao diện gửi `new_username`; vẫn nhận `username` cho tương thích.
+  const newName = normalizeUsername(body.new_username ?? body.username);
+  if (!newName) return bad("Tên đăng nhập gồm 3–30 ký tự: chữ thường không dấu, số, dấu chấm hoặc gạch dưới");
+  if (newName === me.username) return json({ ok: true, username: newName });
+
+  const { data: dup } = await admin.from("profiles").select("id").eq("username", newName).neq("id", me.id).limit(1);
+  if (dup && dup.length > 0) return bad("Tên đăng nhập đã được dùng", 409);
+
+  const { error } = await admin.from("profiles").update({ username: newName }).eq("id", me.id);
+  if (error) {
+    // 23505: vi phạm ràng buộc unique của profiles.username (hai người đổi cùng lúc)
+    if (error.code === "23505") return bad("Tên đăng nhập đã được dùng", 409);
+    return bad("Không đổi được tên đăng nhập", 500);
+  }
+  return json({ ok: true, username: newName });
+});
+
+--- File: tests/authUtils.test.js | Đoạn sửa: dòng 12-19 (đoạn ngoài hàm) | Bước: #5 | Giải thích: tests/authUtils.test.js | kiểm tên đăng nhập (thay thế) | Lần vá #5, 12/12/2026 19:27:06 ---
+assert.strictEqual(validateUsername('a'.repeat(31)).ok, false);
+assert.strictEqual(validateUsername('co khoang trang').ok, false);
+assert.strictEqual(validateUsername('abc@x').ok, false);
+// YÊU CẦU (KPI2): gạch ngang không hợp lệ, khớp máy chủ KPI2-MARK:38
+assert.strictEqual(validateUsername('ab-cd').ok, false);
+assert.strictEqual(usernameToEmail('Admin'), 'admin@kpi.local');
+assert.strictEqual(usernameToEmail('ab'), null);
+
+--- File: tests/credentials.test.js | ĐÃ XOÁ (chuyển vào sao lưu) | Bước: xoá file | Lần vá #7, 12/12/2026 19:39:42 ---
+Đã chuyển vào: E:\lam o nha\Hoc Quang 2026\Cong cu Nhon lam\cong-cu-tong-hop 2 - Tiện ích\_sao_luu\20261212_193942_da_xoa\tests\credentials.test.js

@@ -1,6 +1,3 @@
-Dán thành file mới.
-
-```jsx
 // YÊU CẦU (KPI2): Vòng tiến độ có hiệu ứng, đổi sang màu nhấn khi đạt chỉ tiêu KPI2-MARK:61
 export default function ProgressRing({ value = 0, max = 0, size = 96, stroke = 10, label }) {
   const v = Math.max(0, Number(value) || 0);

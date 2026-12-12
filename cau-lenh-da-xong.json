@@ -1,0 +1,35 @@
+{
+ "phienBan": 1,
+ "muc": [
+  {
+   "loai": "nhanh",
+   "id": "A",
+   "ma": "KPI2",
+   "hash": "e93f76eba0447933",
+   "gio": "2026-12-10 21:07",
+   "cong": {
+    "xong": true,
+    "lyDo": []
+   },
+   "text": "- A (dữ liệu, FILE MỚI): supabase/migrations/002_auth_plans.sql: cột username, role mới, must_change_password, bảng plans, progress_logs, holidays, các cột mới cho tasks nếu cần, RLS cho vai trò mới, hàm kpi_health_check(). Chỉ dùng ALTER/CREATE IF NOT EXISTS, không phá dữ liệu đang có. Làm được ngay nếu không phụ thuộc code cũ; nếu cần biết tên cột hiện có thì đánh ✗ và xin schema.sql. Test: tests/kpi2-plan.test.js.",
+   "docLap": true,
+   "lanDon": 1,
+   "daKhoiPhuc": false
+  },
+  {
+   "loai": "nhanh",
+   "id": "H",
+   "ma": "KPI2",
+   "hash": "b2086fe58ae94e81",
+   "gio": "2026-12-12 19:40",
+   "cong": {
+    "xong": true,
+    "lyDo": []
+   },
+   "text": "- H (README/hướng dẫn): thêm các bước: chạy migration, đặt Secret, deploy Edge Function, gọi bootstrap-admin, tắt xác nhận email, kiểm tra bằng nút Kiểm tra hệ thống. File: docs/HUONG-DAN-KPI2.md.",
+   "docLap": false,
+   "lanDon": 2,
+   "daKhoiPhuc": false
+  }
+ ]
+}

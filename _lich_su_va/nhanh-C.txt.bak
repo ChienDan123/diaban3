@@ -1,0 +1,9 @@
+LỊCH SỬ VÁ — NHÁNH C — mỗi hàm / đoạn / file mới chỉ giữ BẢN MỚI NHẤT (sửa lại cùng hàm thì bản cũ bị thay bằng bản mới).
+Thư mục: E:\To dia ban\web quan ly | Lần vá gần nhất: #1 | 12/12/2026 19:26:12
+==============================================================================
+
+--- File: supabase/migrations/002_auth_plans.sql | Đoạn sửa: dòng 315-320 (đoạn ngoài hàm) | Bước: #1 | Giải thích: supabase/migrations/002_auth_plans.sql | kpi_health_check (thay thế) | Lần vá #1, 12/12/2026 19:26:12 ---
+  return res;
+end $$;
+revoke execute on function public.kpi_health_check() from public, anon; -- YÊU CẦU (KPI2): thu hồi đúng quyền execute, khớp test kpi2-server. KPI2-MARK:28
+grant execute on function public.kpi_health_check() to authenticated;

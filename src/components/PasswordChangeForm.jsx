@@ -1,6 +1,3 @@
-Dán thành file mới. Dùng cho màn bắt đổi mật khẩu lần đầu (`forced`) và trang Tôi. `onSubmit(matKhauMoi)` trả `{ok, error?}`.
-
-```jsx
 // YÊU CẦU (KPI2): Biểu mẫu đổi mật khẩu có danh sách điều kiện trực tiếp KPI2-MARK:33
 import { useState } from 'react';
 import { passwordChecks } from '../lib/authUtils.js';
@@ -13,6 +10,7 @@ export default function PasswordChangeForm({ username, forced = false, onSubmit,
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
 
+  // YÊU CẦU (KPI2): danh sách điều kiện mật khẩu tính lại ngay khi gõ KPI2-MARK:38
   const checks = passwordChecks(pw, username);
   const matched = pw.length > 0 && pw === pw2;
   const valid = checks.every((c) => c.ok) && matched;

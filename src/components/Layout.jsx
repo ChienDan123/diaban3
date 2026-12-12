@@ -2,10 +2,13 @@
 // YÊU CẦU (KPI): chuông, phím tắt, nút thêm nổi KPI-MARK:47
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Home, ListChecks, FolderTree, BarChart3, Users, User, Bell, Plus, UserCog, CalendarDays, ClipboardList } from 'lucide-react';
+// YÊU CẦU (KPI2): thêm biểu tượng mặt trời/mặt trăng cho nút sáng/tối KPI2-MARK:64
+import { Home, ListChecks, FolderTree, BarChart3, Users, User, Bell, Plus, UserCog, CalendarDays, ClipboardList, Moon, Sun } from 'lucide-react';
 import { canSee } from '../lib/roles.js';
 import { getTaskAlerts } from '../lib/data.js';
 import { useAuth } from '../context/AuthContext.jsx';
+// YÊU CẦU (KPI2): dùng hook useTheme có sẵn (lưu localStorage, theo prefers-color-scheme) KPI2-MARK:64
+import { useTheme } from '../hooks/useTheme.js';
 
 const items = [
   { to: '/', label: 'Hôm nay', icon: Home, end: true },
@@ -22,6 +25,8 @@ const items = [
 
 export default function Layout() {
   const { profile } = useAuth();
+  // YÊU CẦU (KPI2): trạng thái sáng/tối cho nút ở dải tiêu đề KPI2-MARK:64
+  const { dark, toggle } = useTheme();
   // YÊU CẦU (KPI): hiện mục theo quyền KPI-MARK:85
   const visible = items.filter((i) => canSee(i, profile));
   // YÊU CẦU (KPI): đếm cảnh báo và phím tắt N, / KPI-MARK:47
@@ -79,7 +84,11 @@ export default function Layout() {
           {/* YÊU CẦU (KPI2): dải tiêu đề chuyển sắc xanh lá, chuông cảnh báo bên phải KPI2-MARK:69 */}
           <div className="kpi-header-gradient flex items-center px-4">
             <span className="text-sm font-semibold md:hidden">{'Quản lý đầu việc'}</span>
-            <Link to="/" aria-label={`Cảnh báo: ${alertCount} việc`} className="relative ml-auto flex min-h-touch min-w-touch items-center justify-center">
+            {/* YÊU CẦU (KPI2): nút sáng/tối ở dải tiêu đề, đẩy sang phải; chuông giữ nguyên vị trí cạnh nút KPI2-MARK:64 */}
+            <button type="button" onClick={toggle} aria-pressed={dark} aria-label={dark ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'} className="ml-auto flex min-h-touch min-w-touch items-center justify-center">
+                          {dark ? <Sun size={20} aria-hidden="true" /> : <Moon size={20} aria-hidden="true" />}
+                        </button>
+                        <Link to="/" aria-label={`Cảnh báo: ${alertCount} việc`} className="relative flex min-h-touch min-w-touch items-center justify-center">
               <Bell size={20} aria-hidden="true" />
               {alertCount > 0 && (
                 <span className="absolute right-0 top-0 rounded-full bg-rose-600 px-1.5 text-xs text-white">{alertCount}</span>

@@ -1,8 +1,3 @@
-(file mới, không có đoạn cũ)
-
-THAY BẰNG:
-
-```js
 // YÊU CẦU (KPI2): kiểm thử lõi kiểm tra hệ thống bằng client GIẢ. KPI2-MARK:41
 async function main() {
   const assert = (await import('node:assert')).default;

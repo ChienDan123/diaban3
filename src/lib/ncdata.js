@@ -53,7 +53,9 @@ export async function changeUsername(username) {
     let status = 0;
     try {
       status = error.context.status;
-      message = (await error.context.json()).message || '';
+      // YÊU CẦU (KPI2): hàm dùng chung trả lỗi ở khóa `error` (common.ts, fail), vẫn đọc thêm `message` để tương thích. KPI2-MARK:26
+            const body = await error.context.json();
+            message = (body && (body.error || body.message)) || '';
     } catch (e) {}
     if (status === 409) throw new Error('Tên đăng nhập đã tồn tại.');
     if (status === 400) throw new Error('Tên đăng nhập 3–30 ký tự: chữ không dấu, số, dấu chấm, gạch dưới.');

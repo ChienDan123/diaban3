@@ -1,13 +1,11 @@
-(trống, file mới)
-
-THAY BẰNG:
-
-```sql
 -- YÊU CẦU (KPI2): cột đăng nhập, bảng kế hoạch/tiến độ/ngày nghỉ, RLS, hàm kiểm tra hệ thống. KPI2-MARK:1
 -- Chỉ dùng ALTER/CREATE IF NOT EXISTS, không xóa dữ liệu đang có.
 
 alter table public.profiles add column if not exists username text;
 alter table public.profiles add column if not exists must_change_password boolean not null default false;
+
+-- YÊU CẦU (KPI2): cột ngày bắt đầu riêng của đầu việc mà test kpi2-plan đòi; chưa có trong mọi file SQL (findstr chỉ thấy dòng 102). KPI2-MARK:9
+alter table public.tasks add column if not exists start_date date;
 alter table public.profiles add column if not exists role text;
 create unique index if not exists profiles_username_uidx
   on public.profiles (lower(username)) where username is not null;
@@ -39,7 +37,7 @@ returns text language sql stable security definer set search_path = public as $$
 $$;
 create or replace function public.kpi_is_admin()
 returns boolean language sql stable security definer set search_path = public as $$
-  select coalesce(public.kpi_my_role() = 'admin', false)
+  select coalesce((select p.is_admin and p.active from public.profiles p where p.id = auth.uid()), false) -- YÊU CẦU (KPI2): admin là cờ profiles.is_admin, không phải role 'admin'. KPI2-MARK:29
 $$;
 create or replace function public.kpi_is_manager()
 returns boolean language sql stable security definer set search_path = public as $$
@@ -269,7 +267,7 @@ begin
          else 'Có policy cho phép người chưa đăng nhập đọc: ' || array_to_string(opened, ', ') end,
     'select tablename, policyname from pg_policies where schemaname = ''public'' and (''anon'' = any(roles) or ''public'' = any(roles));'));
 
-  select exists (select 1 from public.profiles where role::text = 'admin') into has_admin;
+  select exists (select 1 from public.profiles where is_admin and active) into has_admin; -- YÊU CẦU (KPI2): đếm admin theo cờ is_admin. KPI2-MARK:27
   res := res || jsonb_build_array(public.kpi_hc_item(
     'Đã có tài khoản admin', has_admin,
     case when has_admin then 'Đã có admin' else 'Chưa có admin, hãy gọi hàm bootstrap-admin' end,
@@ -303,7 +301,7 @@ begin
     case when cardinality(norealtime) = 0 then 'Đã bật Realtime' else 'Chưa bật Realtime: ' || array_to_string(norealtime, ', ') end,
     (select string_agg(format('alter publication supabase_realtime add table public.%I;', x), ' ') from unnest(norealtime) x)));
 
-  select exists (select 1 from public.profiles where role::text = 'admin' and must_change_password)
+  select exists (select 1 from public.profiles where is_admin and active and must_change_password) -- YÊU CẦU (KPI2): admin theo cờ is_admin. KPI2-MARK:26
     into admin_default;
   res := res || jsonb_build_array(public.kpi_hc_item(
     'Admin đã đổi mật khẩu khởi tạo', not admin_default,
@@ -312,5 +310,5 @@ begin
 
   return res;
 end $$;
-revoke all on function public.kpi_health_check() from public, anon;
+revoke execute on function public.kpi_health_check() from public, anon; -- YÊU CẦU (KPI2): thu hồi đúng quyền execute, khớp test kpi2-server. KPI2-MARK:28
 grant execute on function public.kpi_health_check() to authenticated;

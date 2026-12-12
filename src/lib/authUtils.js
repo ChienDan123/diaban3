@@ -1,6 +1,3 @@
-Dán thành file mới. Hàm thuần, import bằng `import ... from '../lib/authUtils.js'`.
-
-```js
 // YÊU CẦU (KPI2): Chuẩn hóa tên đăng nhập, kiểm tra mật khẩu, khóa tạm khi sai liên tiếp KPI2-MARK:30
 export const EMAIL_DOMAIN = 'kpi.local';
 export const MAX_FAILS = 5;
@@ -8,7 +5,8 @@ export const LOCK_MS = 5 * 60 * 1000;
 
 export const AUTH_MESSAGES = {
   badLogin: 'Tên đăng nhập hoặc mật khẩu không đúng',
-  usernameRule: 'Tên đăng nhập 3–30 ký tự: chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang',
+  // YÊU CẦU (KPI2): khớp Edge Function, không có gạch ngang KPI2-MARK:38
+  usernameRule: 'Tên đăng nhập 3–30 ký tự: chữ thường không dấu, số, dấu chấm hoặc gạch dưới',
 };
 
 const GUARD_KEY = 'kpi_login_guard';
@@ -25,7 +23,8 @@ export function normalizeUsername(raw) {
 
 export function validateUsername(raw) {
   const value = normalizeUsername(raw);
-  if (value.length < 3 || value.length > 30 || !/^[a-z0-9._-]+$/.test(value)) {
+  // YÊU CẦU (KPI2): chỉ chữ thường, số, dấu chấm, gạch dưới, khớp máy chủ KPI2-MARK:38
+  if (value.length < 3 || value.length > 30 || !/^[a-z0-9._]+$/.test(value)) {
     return { ok: false, value, error: AUTH_MESSAGES.usernameRule };
   }
   return { ok: true, value, error: '' };

@@ -1,8 +1,3 @@
-(trống, file mới)
-
-THAY BẰNG:
-
-```js
 // YÊU CẦU (KPI2): cắt dòng "Dán thành file mới" và hàng rào mã ở đầu/cuối 15 file bị chép nhầm; không có --ghi thì chỉ xem. KPI2-MARK:19
 import fs from 'node:fs';
 

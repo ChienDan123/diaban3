@@ -5,7 +5,13 @@ import { scrub } from './healthCheck.js';
 // YÊU CẦU (KPI2): thêm kết quả ping, kpi_health_check, lệnh sửa KPI2-MARK:41
 export function buildReport({ env = {}, reachable = false, session = false, ping = null, db = null, pings = [], health = null, address = '' } = {}) {
   const rows = [];
-  const add = (ok, label, fix = '', sql = '', cmd = '') => rows.push({ status: ok ? 'ok' : 'miss', label, fix: ok ? '' : fix, sql: ok ? '' : sql, cmd: ok ? '' : cmd });
+  // YÊU CẦU (KPI2): mỗi mục ✗ chỉ về đúng bước trong hướng dẫn; số bước lấy từ chính câu cách sửa. KPI2-MARK:45
+    const DOC = 'docs/HUONG-DAN-KPI2.md';
+    const refOf = (fix) => {
+      const m = /Bước\s+(\d+)/.exec(String(fix || ''));
+      return m ? `${DOC}, Bước ${m[1]}` : DOC;
+    };
+    const add = (ok, label, fix = '', sql = '', cmd = '') => rows.push({ status: ok ? 'ok' : 'miss', label, fix: ok ? '' : fix, sql: ok ? '' : sql, cmd: ok ? '' : cmd, ref: ok ? '' : refOf(fix) });
   const manual = (label, fix) => rows.push({ status: 'todo', label, fix, sql: '' });
 
   add(Boolean(env.url), 'Có VITE_SUPABASE_URL', 'Thêm VITE_SUPABASE_URL vào .env.local và vào Secrets của GitHub Actions.');

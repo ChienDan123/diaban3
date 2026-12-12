@@ -34,13 +34,13 @@
     }
   });
 
+  // YÊU CẦU (KPI2): mã neo thật của healthCheck.js có dạng doc: '#buoc-N'; hướng dẫn phải có đúng thẻ id tương ứng. KPI2-MARK:72
   test('mã neo trong hướng dẫn khớp mã bước của healthCheck.js', () => {
     const hc = read('src/lib/healthCheck.js');
-    const skip = new Set(['bootstrap-admin', 'change-username', 'admin-manage-user']);
-    const ids = [...new Set([...hc.matchAll(/'([a-z]+(?:-[a-z]+)+)'/g)].map((m) => m[1]))].filter((x) => !skip.has(x));
-    assert.ok(ids.length >= 5, 'không đọc được mã bước từ healthCheck.js');
+    const anchors = [...new Set([...hc.matchAll(/doc: '#(buoc-\d+)'/g)].map((m) => m[1]))];
+    assert.ok(anchors.length >= 4, 'không đọc được mã neo từ healthCheck.js');
     const doc = read('docs/HUONG-DAN-KPI2.md');
-    for (const id of ids) assert.ok(doc.includes('id="' + id + '"'), 'hướng dẫn thiếu mã neo ' + id);
+    for (const id of anchors) assert.ok(doc.includes('id="' + id + '"'), 'hướng dẫn thiếu mã neo ' + id);
   });
 
   test('số bước trong hướng dẫn khớp lời nhắc của syscheck.js (Bước 2, 6, 8)', () => {
